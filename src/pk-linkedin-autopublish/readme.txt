@@ -4,7 +4,7 @@ Tags: linkedin, facebook, instagram, threads, medium, x, twitter, social, autopu
 Requires at least: 6.0
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 2026.10.30
+Stable tag: 2026.11.06
 License: GPLv2 or later
 
 Publie automatiquement vos articles WordPress sur LinkedIn, X, Facebook, Instagram, Threads et Medium lors de la publication.
@@ -42,7 +42,35 @@ Fonctionnalites :
 * Les tokens Meta generes depuis Graph Explorer expirent vite. Utilisez la connexion Meta OAuth du plugin pour obtenir un token longue duree.
 * Medium necessite un integration token disponible dans les reglages Medium du compte.
 
+== Soutenir ==
+
+Si PK SocialSharing vous est utile, vous pouvez soutenir le projet sur <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener">Ko-fi</a>.
+
 == Changelog ==
+
+= 2026.11.06 =
+* Lien de soutien Ko-fi dans les reglages du plugin et le readme ; version synchronisee dans les READMEs.
+
+= 2026.11.05 =
+* LinkedIn : verrou atomique par article + cle d'idempotence Rest.li ; plus de doublons quand le retry cron (5 min) ou le share auto se chevauchent pendant l'upload/API.
+
+= 2026.10.36 =
+* Medium : suppression du canonical/og:url de la page traduite ; le service d'import suivait le canonical francais ou creait un brouillon avec le canonical REST. Il importe maintenant le titre/contenu anglais.
+
+= 2026.10.35 =
+* Medium : canonical auto-referent sur la version traduite + garde-fou 503 si la traduction manque ; l'import Medium ne publie plus le francais via le canonical.
+
+= 2026.10.34 =
+* Instagram : conversion JPEG robuste (GD direct + fallback Imagick), validation taille/MIME et regeneration des fichiers vides ; corrige les images >1440 px.
+
+= 2026.10.33 =
+* Gemini : modele de secours gemini-3.1-flash-lite si le modele principal est en 429/indisponible ; DeepL ajoute au chemin strict X avant MyMemory (cle a valider).
+
+= 2026.10.32 =
+* Gemini : modele par defaut gemini-3.5-flash-lite (quota gratuit genereux) ; le modele entre dans le hash de cache, donc un changement de modele invalide les anciennes traductions.
+
+= 2026.10.31 =
+* X : texte condensé pour tenir en 200 caractères lien compris, sans troncature « … » ; lien court WordPress (?p=ID), budget de traduction strict, retry sur extrait plus court et repli titre.
 
 = 2026.10.30 =
 * LinkedIn : image de partage personnalisable par article (_pkliap_linkedin_image), pour les GIF sans frame exploitable.

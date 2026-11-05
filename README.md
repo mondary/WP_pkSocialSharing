@@ -4,6 +4,8 @@
 
 [🇫🇷 FR](README.md) · [🇬🇧 EN](README_en.md)
 
+Version **2026.11.06** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
+
 ✨ Plugin WordPress pour publier automatiquement ou manuellement les articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
 
 ## ✅ Fonctionnalités

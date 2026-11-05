@@ -30,7 +30,13 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 async function wpCall(config, method, route, body) {
 	const options = {
 		method,
-		headers: { 'X-PK-Runner-Token': config.runner_token, Accept: 'application/json' },
+		headers: {
+			'X-PK-Runner-Token': config.runner_token,
+			Accept: 'application/json',
+			// Même UA que le runner X : évite les « fetch failed » des WAF
+			// (Cloudflare/Wordfence) qui bloquent le UA undici par défaut.
+			'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36',
+		},
 		signal: AbortSignal.timeout(60000),
 	};
 	if (body !== undefined) {

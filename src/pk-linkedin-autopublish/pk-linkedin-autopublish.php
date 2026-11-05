@@ -5,7 +5,7 @@ if (function_exists('opcache_invalidate')) {
 /**
  * Plugin Name: PK SocialSharing
  * Description: Publie automatiquement vos nouveaux articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
- * Version: 2026.10.30
+ * Version: 2026.11.06
  * Author: cmondary
  * Author URI: https://github.com/mondary
  * License: GPLv2 or later
@@ -47,6 +47,12 @@ final class PKLIAP_Plugin {
 	const CRON_RETRY_HOOK = 'pkliap_retry_pending_shares';
 	const SYNC_NAMESPACE = 'pksocialsharing/v1';
 	const SYNC_SLUG = 'pk-linkedin-autopublish';
+	// Texte X : 200 caractères maximum, lien compris. X autorise 280, mais on
+	// garde une marge et on impose une traduction condensée, jamais tronquée.
+	const X_TEXT_MAX_CHARS = 200;
+	// Modèle Gemini de secours, avec son propre quota, si le modèle principal
+	// est en 429/indisponible. Testé : répond 200 (plus lent que le 3.5 Lite).
+	const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
 
 	public static function init(): void {
 		add_action('admin_menu', [__CLASS__, 'admin_menu']);
@@ -712,18 +718,21 @@ final class PKLIAP_Plugin {
 			return new WP_REST_Response(['empty' => true, 'reason' => 'queue_empty'], 200);
 		}
 
-		$link = self::get_post_link($chosen, $opt);
+		$link = self::get_x_link($chosen, $opt);
 		// Anti-français : si la traduction du tweet a échoué (quota provider épuisé,
 		// erreur API), on ne publie pas — le prochain run retentera. Mieux vaut un
 		// tweet en retard qu'un tweet dans la mauvaise langue.
 		$x_lang = (string)($opt['x_share_lang'] ?? '');
 		$source_lang = self::detect_source_language($opt);
-		if ($x_lang !== '' && $x_lang !== $source_lang) {
-			$x_text = self::build_x_text($chosen, $opt, $link);
-			if (self::looks_untranslated($x_text, $source_lang)) {
-				self::x_browser_record_run('translation_pending');
-				return new WP_REST_Response(['empty' => true, 'reason' => 'translation_pending'], 200);
-			}
+		$x_text = self::build_x_text($chosen, $opt, $link);
+		if ($x_text === '' || ($x_lang !== '' && $x_lang !== $source_lang && self::looks_untranslated($x_text, $source_lang))) {
+			self::x_browser_record_run('translation_pending');
+			return new WP_REST_Response(['empty' => true, 'reason' => 'translation_pending'], 200);
+		}
+		$intent_url = self::build_x_intent_url($chosen, $opt, $x_text);
+		if ($intent_url === '') {
+			self::x_browser_record_run('text_empty');
+			return new WP_REST_Response(['empty' => true, 'reason' => 'text_empty'], 200);
 		}
 
 		update_post_meta($chosen, self::META_X_BROWSER_CLAIMED_AT, $now);
@@ -734,7 +743,7 @@ final class PKLIAP_Plugin {
 			'post_id' => $chosen,
 			'title' => wp_strip_all_tags(get_the_title($chosen)),
 			'link' => $link,
-			'intent_url' => self::build_x_intent_url($chosen, $opt),
+			'intent_url' => $intent_url,
 			'autoclick' => !empty($opt['x_browser_autoclick']),
 		], 200);
 	}
@@ -971,16 +980,28 @@ final class PKLIAP_Plugin {
 		$content = apply_filters('the_content', $post->post_content);
 		$content = is_string($content) ? $content : '';
 		$translated_content = self::maybe_translate_html($post_id, 'medium_html', $content, $lang, $opt);
-		$canonical = self::get_post_link($post_id, $opt);
+		$source_lang = self::detect_source_language($opt);
+		if ($lang !== $source_lang) {
+			// Ne jamais servir le français au crawler Medium : il importait la
+			// version originale via le canonical et publiait un article FR.
+			if ($translated_title === $title && self::looks_untranslated($title, $source_lang)) {
+				return new WP_Error('pkliap_medium_title_not_translated', 'Titre non traduit.', ['status' => 503]);
+			}
+			if ($translated_content === $content
+				|| self::looks_untranslated(wp_strip_all_tags($translated_content), $source_lang)) {
+				return new WP_Error('pkliap_medium_content_not_translated', 'Contenu non traduit.', ['status' => 503]);
+			}
+		}
+		// Pas de canonical/og:url : le service d'import Medium suivait le canonical
+		// français (article FR) ou créait un brouillon avec un canonical REST.
+		// Sans canonical, il importe le titre/contenu anglais de cette page.
 		$charset = get_bloginfo('charset');
 
 		$html = '<!doctype html><html lang="' . esc_attr($lang) . '"><head>'
 			. '<meta charset="' . esc_attr($charset) . '">'
 			. '<meta name="robots" content="noindex, nofollow">'
 			. '<title>' . esc_html($translated_title) . '</title>'
-			. '<link rel="canonical" href="' . esc_url($canonical) . '">'
 			. '<meta property="og:title" content="' . esc_attr($translated_title) . '">'
-			. '<meta property="og:url" content="' . esc_url($canonical) . '">'
 			. '</head><body><article><h1>' . esc_html($translated_title) . '</h1>'
 			. $translated_content
 			. '</article></body></html>';
@@ -1360,7 +1381,7 @@ final class PKLIAP_Plugin {
 			'translate_deepl_free' => 1, // 1 = api-free.deepl.com, 0 = api.deepl.com
 			'translate_mymemory_email' => '',
 			'translate_gemini_key' => '',
-			'translate_gemini_model' => 'gemini-2.0-flash',
+			'translate_gemini_model' => 'gemini-3.5-flash-lite',
 			'translate_zai_key' => '',
 			'translate_zai_model' => 'glm-4-flash',
 			'translate_zai_endpoint' => 'https://open.bigmodel.cn/api/paas/v4',
@@ -2166,7 +2187,7 @@ final class PKLIAP_Plugin {
 													<?php endforeach; ?>
 												</select>
 											<?php else: ?>
-												<input class="regular-text" type="text" name="<?php echo esc_attr(self::OPT_KEY); ?>[translate_gemini_model]" value="<?php echo esc_attr($gemini_current); ?>" placeholder="gemini-2.0-flash"/>
+												<input class="regular-text" type="text" name="<?php echo esc_attr(self::OPT_KEY); ?>[translate_gemini_model]" value="<?php echo esc_attr($gemini_current); ?>" placeholder="gemini-3.5-flash-lite"/>
 											<?php endif; ?>
 										</label>
 										<a class="button button-secondary" style="margin-left:8px;vertical-align:top;" href="<?php echo esc_url(wp_nonce_url(self::admin_url_action('pkliap_gemini_models'), 'pkliap_gemini_models')); ?>">Rafraîchir les modèles</a>
@@ -2421,6 +2442,7 @@ final class PKLIAP_Plugin {
 											<textarea class="large-text code" rows="4" name="<?php echo esc_attr(self::OPT_KEY); ?>[x_text_template]" placeholder="{title}{br2}{excerpt}{br2}{url}"><?php echo esc_textarea((string)$opt['x_text_template']); ?></textarea>
 										</label>
 										<p class="description" style="margin:4px 0 0;">Variables: <code>{prefix}</code>, <code>{title}</code>, <code>{excerpt}</code>, <code>{url}</code>, <code>{suffix}</code>. Sauts: <code>{br}</code>, <code>{br2}</code>. Laisser vide = template LinkedIn.</p>
+										<p class="description" style="margin:4px 0 0;">Texte X : <?php echo (int)self::X_TEXT_MAX_CHARS; ?> caractères maximum, lien compris. Le lien X utilise le shortlink WordPress (?p=ID) pour laisser de la place à la traduction condensée, sans « … » de troncature.</p>
 									</div>
 								</div>
 							</div>
@@ -3487,6 +3509,7 @@ final class PKLIAP_Plugin {
 					</div>
 				</div>
 				<?php endif; ?>
+				<p class="description" style="margin:12px 0 0;">Soutenir PK SocialSharing : <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener">Ko-fi</a></p>
 			</div>
 		</div>
 		<?php
@@ -4520,7 +4543,7 @@ final class PKLIAP_Plugin {
 			return ['ok' => false, 'message' => 'Dry-run ' . strtoupper($network) . ' échoué : il manque ' . implode(', ', $missing) . '. Rien n’a été publié.'];
 		}
 
-		$link = self::get_post_link($post_id, $opt);
+		$link = $network === 'x' ? self::get_x_link($post_id, $opt) : self::get_post_link($post_id, $opt);
 		$text = $network === 'linkedin' ? self::build_linkedin_text($post_id, $opt, $link) : self::build_x_text($post_id, $opt, $link);
 		if ($network === 'facebook') {
 			$text = self::build_facebook_text($post_id, $opt, $link);
@@ -5343,6 +5366,22 @@ final class PKLIAP_Plugin {
 			}
 		}
 
+		// Verrou atomique : le cron de retry (5 min) et le share auto peuvent
+		// arriver pendant l'upload/la publication LinkedIn. Comme le meta
+		// shared_at n'est écrit qu'à la fin, deux appels publiaient le même post.
+		$lock_key = '_pkliap_linkedin_share_lock';
+		$lock_at = (int)get_post_meta($post_id, $lock_key, true);
+		if ($lock_at > 0 && (time() - $lock_at) < 900) {
+			return ['skipped' => true, 'locked' => true];
+		}
+		if ($lock_at > 0) {
+			delete_post_meta($post_id, $lock_key);
+		}
+		if (!add_post_meta($post_id, $lock_key, time(), true)) {
+			return ['skipped' => true, 'locked' => true];
+		}
+
+		try {
 		$link = self::get_post_link($post_id, $opt);
 		$text = self::build_linkedin_text($post_id, $opt, $link);
 
@@ -5517,6 +5556,9 @@ final class PKLIAP_Plugin {
 			'urn' => $urn,
 			'warning' => $warn_no_image,
 		];
+		} finally {
+			delete_post_meta($post_id, $lock_key);
+		}
 	}
 
 	/** @return array|WP_Error */
@@ -5549,8 +5591,11 @@ final class PKLIAP_Plugin {
 			}
 		}
 
-		$link = self::get_post_link($post_id, $opt);
+		$link = self::get_x_link($post_id, $opt);
 		$text = self::build_x_text($post_id, $opt, $link);
+		if ($text === '') {
+			return new WP_Error('pkliap_x_text_empty', 'X : texte vide après traduction/condensation (aucune coupe acceptée).');
+		}
 		$publish_res = self::x_create_tweet($text, $opt);
 		if (is_wp_error($publish_res)) {
 			return $publish_res;
@@ -5808,31 +5853,110 @@ final class PKLIAP_Plugin {
 		$hash = substr(md5($file . '|' . $stamp . '|' . $src_x . '|' . $src_y . '|' . $src_w . '|' . $src_h . '|' . $dest_w . '|' . $dest_h), 0, 12);
 		$out_file = trailingslashit($out_dir) . 'ig-' . $attachment_id . '-' . $hash . '.jpg';
 		$out_url = trailingslashit((string)$uploads['baseurl']) . 'pk-socialsharing-instagram/' . basename($out_file);
-		if (is_readable($out_file)) {
+		if (self::instagram_jpeg_is_valid($out_file)) {
 			return $out_url;
 		}
-
-		if (!function_exists('wp_get_image_editor')) {
-			require_once ABSPATH . 'wp-admin/includes/image.php';
-		}
-		$editor = wp_get_image_editor($file);
-		if (is_wp_error($editor)) {
-			return $editor;
-		}
-		if (method_exists($editor, 'set_quality')) {
-			$editor->set_quality(90);
+		if (is_file($out_file)) {
+			@unlink($out_file);
 		}
 
-		$crop = $editor->crop($src_x, $src_y, $src_w, $src_h, $dest_w, $dest_h, false);
-		if (is_wp_error($crop)) {
-			return $crop;
+		$written = self::write_instagram_compatible_jpeg($file, $out_file, $src_x, $src_y, $src_w, $src_h, $dest_w, $dest_h);
+		if (is_wp_error($written)) {
+			return $written;
 		}
-		$saved = $editor->save($out_file, 'image/jpeg');
-		if (is_wp_error($saved)) {
-			return $saved;
+		if (!$written) {
+			return new WP_Error('pkliap_ig_image_resize', 'Instagram: conversion JPEG impossible.');
 		}
 
 		return $out_url;
+	}
+
+	private static function instagram_jpeg_is_valid(string $file): bool {
+		if (!is_file($file) || (int)@filesize($file) < 1024) {
+			return false;
+		}
+		$info = @getimagesize($file);
+		return is_array($info) && (int)($info[2] ?? 0) === IMAGETYPE_JPEG;
+	}
+
+	private static function write_instagram_compatible_jpeg(string $file, string $out_file, int $src_x, int $src_y, int $src_w, int $src_h, int $dest_w, int $dest_h) {
+		// 1) Éditeur WordPress (Imagick/GD), mais son quality peut être invalide
+		// sur certaines versions/PHP : on isole et on vérifie le fichier produit.
+		if (!function_exists('wp_get_image_editor')) {
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
+		try {
+			$editor = wp_get_image_editor($file);
+			if (!is_wp_error($editor)) {
+				if (method_exists($editor, 'set_quality')) {
+					$editor->set_quality(90);
+				}
+				$crop = $editor->crop($src_x, $src_y, $src_w, $src_h, $dest_w, $dest_h, false);
+				if (!is_wp_error($crop)) {
+					$saved = $editor->save($out_file, 'image/jpeg');
+					if (!is_wp_error($saved) && self::instagram_jpeg_is_valid($out_file)) {
+						return true;
+					}
+				}
+			}
+		} catch (Throwable $e) {
+			// ex. ValueError imagejpeg() quality sur WP/PHP récents : on passe au GD direct.
+		}
+		if (is_file($out_file)) {
+			@unlink($out_file);
+		}
+
+		// 2) GD direct : qualité passée explicitement à imagejpeg(), sans passer
+		// par le bug de quality de WP_Image_Editor_GD.
+		if (function_exists('imagecreatefromstring') && function_exists('imagejpeg')) {
+			$data = @file_get_contents($file);
+			if ($data !== false) {
+				$src = @imagecreatefromstring($data);
+				if ($src) {
+					$dst = imagecreatetruecolor($dest_w, $dest_h);
+					if ($dst) {
+						$white = imagecolorallocate($dst, 255, 255, 255);
+						imagefill($dst, 0, 0, $white);
+						imagecopyresampled($dst, $src, 0, 0, $src_x, $src_y, $dest_w, $dest_h, $src_w, $src_h);
+						$ok = @imagejpeg($dst, $out_file, 90);
+						imagedestroy($dst);
+						if ($ok && self::instagram_jpeg_is_valid($out_file)) {
+							imagedestroy($src);
+							return true;
+						}
+					}
+					imagedestroy($src);
+				}
+			}
+		}
+		if (is_file($out_file)) {
+			@unlink($out_file);
+		}
+
+		// 3) Imagick, si présent et si GD n'a pas suffi.
+		if (class_exists('Imagick')) {
+			try {
+				$im = new Imagick($file);
+				$im->setImageBackgroundColor('white');
+				$im->setImageAlphaChannel(Imagick::ALPHACHANNEL_REMOVE);
+				$im->cropImage($src_w, $src_h, $src_x, $src_y);
+				$im->resizeImage($dest_w, $dest_h, Imagick::FILTER_LANCZOS, 1);
+				$im->setImageFormat('jpeg');
+				$im->setImageCompressionQuality(90);
+				$im->writeImage($out_file);
+				$im->clear();
+				$im->destroy();
+				if (self::instagram_jpeg_is_valid($out_file)) {
+					return true;
+				}
+			} catch (Throwable $e) {
+				// ignore
+			}
+		}
+		if (is_file($out_file)) {
+			@unlink($out_file);
+		}
+		return new WP_Error('pkliap_ig_image_resize', 'Instagram: aucune conversion JPEG valide (GD/Imagick).');
 	}
 
 	/** @return array|WP_Error */
@@ -6190,6 +6314,20 @@ final class PKLIAP_Plugin {
 		return $url;
 	}
 
+	/**
+	 * Lien dédié à X : on privilégie le shortlink WordPress (?p=ID) pour que
+	 * le texte traduit tienne dans 200 caractères avec le lien. Le permalink
+	 * complet reste utilisé sur les autres réseaux.
+	 */
+	private static function get_x_link(int $post_id, array $opt): string {
+		$link = self::get_post_link($post_id, $opt);
+		$short = (string)wp_get_shortlink($post_id);
+		if ($short !== '' && self::mb_length($short) < self::mb_length($link)) {
+			return $short;
+		}
+		return $link;
+	}
+
 	private static function build_linkedin_text(int $post_id, array $opt, string $link): string {
 		// Presets de disposition : ils remplacent le template global pour LinkedIn.
 		$preset = (string)($opt['linkedin_text_preset'] ?? '');
@@ -6216,20 +6354,65 @@ final class PKLIAP_Plugin {
 		$prefix = self::network_opt_string($opt, 'x_prefix', 'prefix');
 		$suffix = self::network_opt_string($opt, 'x_suffix', 'suffix');
 		$template = self::network_opt_string($opt, 'x_text_template', 'text_template');
+		$limit = self::X_TEXT_MAX_CHARS;
 		// Budget pour l'extrait traduit : on réserve l'URL, les préfixe/suffixe,
-		// les sauts de ligne et une marge de sécurité. Le but est que le texte
-		// final tienne dans 280 sans passer par la troncature.
+		// les sauts de ligne et une marge de sécurité. Le texte final doit tenir
+		// dans 200 avec le lien, sans passer par la troncature.
 		$reserved = self::mb_length($link) + self::mb_length($prefix) + self::mb_length($suffix) + 12;
 		if (strpos($template, '{title}') !== false) {
 			$reserved += 70;
 		}
-		$budget = max(40, 280 - $reserved);
-		return self::build_network_text($post_id, $opt, $link, 'x_', 280, 260, (string)($opt['x_share_lang'] ?? ''), $budget);
+		$base_budget = max(40, $limit - $reserved);
+		$x_lang = (string)($opt['x_share_lang'] ?? '');
+
+		for ($attempt = 0; $attempt < 4; $attempt++) {
+			$budget = $base_budget;
+			$excerpt_limit = max(120, 260 - ($attempt * 40));
+			$text = self::build_network_text(
+				$post_id,
+				$opt,
+				$link,
+				'x_',
+				$limit,
+				$excerpt_limit,
+				$x_lang,
+				$budget,
+				true,
+				true
+			);
+			if ($text !== '' && self::mb_length($text) <= $limit) {
+				$body = trim(str_replace($link, '', $text));
+				if ($body !== '' && !preg_match('/(?:…|\.{3,})\s*$/u', $body)) {
+					return $text;
+				}
+			}
+		}
+
+		// Repli sans coupe : titre traduit + lien, si l'extrait ne tient pas.
+		$title = wp_strip_all_tags(get_the_title($post_id));
+		if ($x_lang !== '') {
+			$title = self::maybe_translate_field(
+				$post_id,
+				'title',
+				$title,
+				$x_lang,
+				$opt,
+				max(20, $limit - self::mb_length($link) - 4),
+				true
+			);
+		}
+		$text = trim($title . "\n\n" . $link);
+		return ($title !== '' && self::mb_length($text) <= $limit && !preg_match('/(?:…|\.{3,})\s*$/u', $title)) ? $text : '';
 	}
 
-	private static function build_x_intent_url(int $post_id, array $opt): string {
-		$link = self::get_post_link($post_id, $opt);
-		$text = self::build_x_text($post_id, $opt, $link);
+	private static function build_x_intent_url(int $post_id, array $opt, string $text = ''): string {
+		$link = self::get_x_link($post_id, $opt);
+		if ($text === '') {
+			$text = self::build_x_text($post_id, $opt, $link);
+		}
+		if ($text === '') {
+			return '';
+		}
 		$params = [
 			'text' => $text,
 		];
@@ -6251,14 +6434,14 @@ final class PKLIAP_Plugin {
 		return self::build_network_text($post_id, $opt, $link, '', 500, 260, (string)($opt['threads_share_lang'] ?? ''));
 	}
 
-	private static function build_network_text(int $post_id, array $opt, string $link, string $prefix_key, int $limit, int $excerpt_limit = 260, string $share_lang = '', int $max_excerpt_chars = 0): string {
+	private static function build_network_text(int $post_id, array $opt, string $link, string $prefix_key, int $limit, int $excerpt_limit = 260, string $share_lang = '', int $max_excerpt_chars = 0, bool $no_truncate = false, bool $strict_translation = false): string {
 		$title = wp_strip_all_tags(get_the_title($post_id));
 		$excerpt = self::safe_excerpt($post_id, $excerpt_limit);
 
 		// Traduction si le réseau a une langue cible différente de la source.
 		if ($share_lang !== '') {
 			$title = self::maybe_translate_field($post_id, 'title', $title, $share_lang, $opt);
-			$excerpt = self::maybe_translate_field($post_id, 'excerpt', $excerpt, $share_lang, $opt, $max_excerpt_chars);
+			$excerpt = self::maybe_translate_field($post_id, 'excerpt', $excerpt, $share_lang, $opt, $max_excerpt_chars, $strict_translation);
 		}
 		$template = self::network_opt_string($opt, $prefix_key . 'text_template', 'text_template');
 
@@ -6276,7 +6459,9 @@ final class PKLIAP_Plugin {
 			$text = strtr($normalized_template, $tokens);
 			$text = preg_replace("/[ \t]+\n/", "\n", $text) ?? $text;
 			$text = self::normalize_link_paragraph(trim($text), $link);
-			return self::mb_truncate_preserving_link($text, $limit, $link);
+			return $no_truncate
+				? (self::mb_length($text) <= $limit ? $text : '')
+				: self::mb_truncate_preserving_link($text, $limit, $link);
 		}
 
 		$parts = [];
@@ -6306,7 +6491,9 @@ final class PKLIAP_Plugin {
 
 		$text = trim(implode("\n\n", array_filter($parts, static fn($p) => (string)$p !== '')));
 		$text = self::normalize_link_paragraph($text, $link);
-		return self::mb_truncate_preserving_link($text, $limit, $link);
+		return $no_truncate
+			? (self::mb_length($text) <= $limit ? $text : '')
+			: self::mb_truncate_preserving_link($text, $limit, $link);
 	}
 
 	private static function normalize_link_paragraph(string $text, string $link): string {
@@ -6464,7 +6651,10 @@ final class PKLIAP_Plugin {
 			'isReshareDisabledByAuthor' => false,
 		];
 
-		return self::linkedin_api_post_versioned('/rest/posts', $payload, $opt['access_token'], (string)$opt['linkedin_version']);
+		$idem = 'pkliap-' . $post_id . '-' . substr(hash('sha256', $text . '|' . $image_urn), 0, 24);
+		return self::linkedin_api_post_versioned('/rest/posts', $payload, $opt['access_token'], (string)$opt['linkedin_version'], [
+			'X-Restli-Idempotency-Key' => $idem,
+		]);
 	}
 
 	private static function linkedin_create_article_post(int $post_id, string $text, string $image_urn, array $opt) {
@@ -6494,7 +6684,10 @@ final class PKLIAP_Plugin {
 			'isReshareDisabledByAuthor' => false,
 		];
 
-		return self::linkedin_api_post_versioned('/rest/posts', $payload, $opt['access_token'], (string)$opt['linkedin_version']);
+		$idem = 'pkliap-' . $post_id . '-' . substr(hash('sha256', $text . '|' . $image_urn), 0, 24);
+		return self::linkedin_api_post_versioned('/rest/posts', $payload, $opt['access_token'], (string)$opt['linkedin_version'], [
+			'X-Restli-Idempotency-Key' => $idem,
+		]);
 	}
 
 	/** @return string|WP_Error */
@@ -6601,7 +6794,7 @@ final class PKLIAP_Plugin {
 	}
 
 	/** @return array|WP_Error */
-	private static function linkedin_api_post_versioned(string $path, array $payload, string $access_token, string $linkedin_version) {
+	private static function linkedin_api_post_versioned(string $path, array $payload, string $access_token, string $linkedin_version, array $extra_headers = []) {
 		$version = self::linkedin_version_header($linkedin_version);
 		$last_res = null;
 
@@ -6612,10 +6805,10 @@ final class PKLIAP_Plugin {
 				break;
 			}
 
-			$res = self::linkedin_api_post($path, $payload, $access_token, [
+			$res = self::linkedin_api_post($path, $payload, $access_token, array_merge([
 				'Linkedin-Version' => $version,
 				'X-Restli-Protocol-Version' => '2.0.0',
-			]);
+			], $extra_headers));
 			$last_res = $res;
 
 			if (!is_wp_error($res)) {
@@ -7520,7 +7713,7 @@ final class PKLIAP_Plugin {
 	 * @param array  $opt      Options plugin.
 	 * @return string Texte traduit (ou original en cas d'échec).
 	 */
-	private static function maybe_translate_field(int $post_id, string $field, string $text, string $target_lang, array $opt, int $max_chars = 0): string {
+	private static function maybe_translate_field(int $post_id, string $field, string $text, string $target_lang, array $opt, int $max_chars = 0, bool $strict = false): string {
 		$text = trim($text);
 		if ($text === '' || $target_lang === '') {
 			return $text;
@@ -7535,16 +7728,27 @@ final class PKLIAP_Plugin {
 		}
 
 		// Cache par hash de contenu : si l'article change, sha change, traduction refaite.
-		// Le provider fait partie du hash : un changement de provider invalide
-		// les caches produits par l'ancien (ex: traductions « à moitié » de MyMemory).
-		$hash = hash('sha256', $text . '|' . $provider . ($max_chars > 0 ? '|max' . $max_chars : ''));
+		// Le provider ET le modèle Gemini font partie du hash : un changement de
+		// modèle invalide les caches produits par l'ancien.
+		$provider_fingerprint = $provider;
+		if ($provider === 'gemini') {
+			$provider_fingerprint .= ':' . (string)($opt['translate_gemini_model'] ?? '');
+		}
+		$hash = hash('sha256', $text . '|' . $provider_fingerprint . ($max_chars > 0 ? '|max' . $max_chars : ''));
 		$cache = get_post_meta($post_id, self::META_TR_CACHE, true);
 		if (!is_array($cache)) {
 			$cache = [];
 		}
 		$cached_entry = $cache[$target_lang][$field] ?? null;
 		if (is_array($cached_entry) && ($cached_entry['hash'] ?? '') === $hash) {
-			return (string)($cached_entry['text'] ?? $text);
+			$cached_text = (string)($cached_entry['text'] ?? $text);
+			if (!$strict || $max_chars <= 0) {
+				return $cached_text;
+			}
+			$cached_text = self::clean_translation_end($cached_text);
+			if ($cached_text !== '' && self::mb_length($cached_text) <= $max_chars) {
+				return $cached_text;
+			}
 		}
 
 		// Repli multi-provider : si le provider actif échoue ou « traduit » sans
@@ -7552,10 +7756,18 @@ final class PKLIAP_Plugin {
 		$translated = null;
 		$last_error = null;
 		$fallback_long = '';
-		foreach (self::translation_candidates($provider, $opt) as $candidate) {
+		foreach (self::translation_candidates($provider, $opt, $strict) as $candidate) {
+			$rl_key = 'pkliap_tr_429_' . md5($candidate);
+			if (get_transient($rl_key)) {
+				$last_error = new WP_Error('pkliap_tr_429_circuit', 'provider temporairement limité (429)');
+				continue;
+			}
 			$extra = $max_chars > 0 ? ['max_chars' => $max_chars] : [];
 			$res = self::dispatch_translation($text, $source_lang, $target_lang, $candidate, $opt, $extra);
 			if (is_wp_error($res)) {
+				if (stripos($res->get_error_message(), '429') !== false) {
+					set_transient($rl_key, 1, 120);
+				}
 				$last_error = $res;
 				continue;
 			}
@@ -7563,6 +7775,13 @@ final class PKLIAP_Plugin {
 			if ($res === '' || self::looks_untranslated($res, $source_lang)) {
 				$last_error = new WP_Error('pkliap_tr_untranslated', 'sortie toujours dans la langue source');
 				continue;
+			}
+			if ($strict) {
+				$res = self::clean_translation_end($res);
+				if ($res === '') {
+					$last_error = new WP_Error('pkliap_tr_empty', 'traduction vide après nettoyage');
+					continue;
+				}
 			}
 			if ($max_chars > 0 && self::mb_length($res) > $max_chars) {
 				if ($fallback_long === '' || self::mb_length($res) < self::mb_length($fallback_long)) {
@@ -7575,6 +7794,12 @@ final class PKLIAP_Plugin {
 			break;
 		}
 		if ($translated === null && $fallback_long !== '') {
+			if ($strict) {
+				// Mode X : jamais de coupe. L'appelant retente avec un extrait
+				// plus court, puis bascule sur le titre si nécessaire.
+				self::debug_log_event("Translation strict: no provider fit the budget ({$field}, {$max_chars} chars).");
+				return '';
+			}
 			// Aucun provider n'a respecté le budget : on coupe proprement au mot.
 			$translated = self::mb_truncate($fallback_long, $max_chars);
 		}
@@ -7587,13 +7812,28 @@ final class PKLIAP_Plugin {
 			self::debug_log_event("Translation failed ({$provider}, {$source_lang}→{$target_lang}): {$msg}");
 			// On renvoie l'original : le garde-fou de /x-browser/next bloquera alors
 			// la publication plutôt que de tweeter dans la mauvaise langue.
-			return $text;
+			return $strict ? '' : $text;
 		}
 
 		$cache[$target_lang][$field] = ['hash' => $hash, 'text' => $translated, 'ts' => time()];
 		update_post_meta($post_id, self::META_TR_CACHE, $cache);
 		self::update_options(['last_translate_ok_at' => time()]);
 		return $translated;
+	}
+
+	/**
+	 * Supprime une ellipse de troncature en fin de traduction et termine par une
+	 * ponctuation propre. Utilisé en mode X strict : on préfère une phrase
+	 * condensée terminée par un point à un « … » qui ressemble à une coupure.
+	 */
+	private static function clean_translation_end(string $text): string {
+		$text = trim($text);
+		$text = preg_replace('/(?:…|\.{3,})\s*$/u', '', $text) ?? $text;
+		$text = rtrim($text, " \t\n\r,;:-");
+		if ($text !== '' && !preg_match('/[.!?](?:["”’\')\]]*)$/u', $text)) {
+			$text .= '.';
+		}
+		return $text;
 	}
 
 	/**
@@ -7623,7 +7863,11 @@ final class PKLIAP_Plugin {
 		// Même structure avant/après : on retire les éléments que wp_kses_post
 		// supprimerait de toute façon, pour ne pas rejeter une bonne traduction.
 		$html = wp_kses_post($html);
-		$hash = hash('sha256', $html . '|' . $provider . '|v7');
+		$html_fingerprint = $provider;
+		if ($provider === 'gemini') {
+			$html_fingerprint .= ':' . (string)($opt['translate_gemini_model'] ?? '');
+		}
+		$hash = hash('sha256', $html . '|' . $html_fingerprint . '|v7');
 		$cache = get_post_meta($post_id, self::META_TR_CACHE, true);
 		if (!is_array($cache)) {
 			$cache = [];
@@ -7704,13 +7948,23 @@ final class PKLIAP_Plugin {
 	 *
 	 * @return array<int,string>
 	 */
-	private static function translation_candidates(string $provider, array $opt): array {
+	private static function translation_candidates(string $provider, array $opt, bool $strict = false): array {
 		$candidates = [];
 		$add = static function (string $p) use (&$candidates): void {
 			if ($p !== '' && $p !== 'none' && !in_array($p, $candidates, true)) {
 				$candidates[] = $p;
 			}
 		};
+		if ($strict) {
+			// Mode X : Gemini (principal puis modèle de secours), DeepL si une
+			// clé valide est fournie, puis MyMemory (sans clé, ~1 s).
+			$add($provider);
+			if (!empty($opt['translate_deepl_key'])) {
+				$add('deepl');
+			}
+			$add('mymemory');
+			return $candidates;
+		}
 		if ($provider !== 'mymemory') {
 			$add($provider);
 		}
@@ -8099,14 +8353,36 @@ final class PKLIAP_Plugin {
 			case 'mymemory':
 				return self::translate_via_mymemory($text, $source, $target, $opt);
 			case 'gemini':
-				return self::translate_via_openai_compat($text, $source, $target, [
-					'endpoint' => rtrim((string)($opt['translate_gemini_model'] ?? 'gemini-1.5-flash'), '/') !== ''
-						? 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode((string)$opt['translate_gemini_model']) . ':generateContent?key=' . rawurlencode((string)$opt['translate_gemini_key'])
-						: '',
-					'key' => '',
-					'model' => '',
-					'format' => 'gemini',
-				] + $llm_extra, $opt);
+				$gemini_key = (string)($opt['translate_gemini_key'] ?? '');
+				if ($gemini_key === '') {
+					return new WP_Error('pkliap_tr_gemini_nokey', 'Gemini : clé API manquante.');
+				}
+				$primary_model = trim((string)($opt['translate_gemini_model'] ?? '')) ?: 'gemini-3.5-flash-lite';
+				$models = [];
+				if (!get_transient('pkliap_tr_429_gemini_primary')) {
+					$models[] = $primary_model;
+				}
+				$models[] = self::GEMINI_FALLBACK_MODEL;
+				$models = array_values(array_unique(array_filter($models)));
+				$last = null;
+				foreach ($models as $model) {
+					$res = self::translate_via_openai_compat($text, $source, $target, [
+						'endpoint' => 'https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent?key=' . rawurlencode($gemini_key),
+						'key' => '',
+						'model' => '',
+						'format' => 'gemini',
+					] + $llm_extra, $opt);
+					if (!is_wp_error($res)) {
+						return $res;
+					}
+					$last = $res;
+					if ($model === $primary_model && stripos($res->get_error_message(), '429') !== false) {
+						// Évite de repayer 6 s de retries sur le modèle principal
+						// pendant 2 min ; le modèle de secours prend le relais.
+						set_transient('pkliap_tr_429_gemini_primary', 1, 120);
+					}
+				}
+				return $last ?: new WP_Error('pkliap_tr_gemini_models', 'Gemini : aucun modèle disponible.');
 			case 'zai_glm':
 				return self::translate_via_openai_compat($text, $source, $target, [
 					'endpoint' => rtrim((string)($opt['translate_zai_endpoint'] ?? 'https://open.bigmodel.cn/api/paas/v4'), '/') . '/chat/completions',
@@ -8280,9 +8556,9 @@ final class PKLIAP_Plugin {
 		if ($sys_prompt === '') {
 			$sys_prompt = 'Translate the text below to language "' . $target . '".';
 			if ($max_chars > 0) {
-				$sys_prompt .= ' The translation MUST be at most ' . $max_chars . ' characters including spaces, to fit in a single tweet. Condense the meaning if needed; never truncate mid-sentence.';
+				$sys_prompt .= ' The result MUST be a complete, natural sentence (or two) of at most ' . $max_chars . ' characters including spaces, to fit in a single tweet. Condense or summarize the meaning as needed; keep the key facts. NEVER end with an ellipsis (… or ...), never truncate mid-sentence, and do not include the URL (it is added separately). End with normal punctuation.';
 			}
-			$sys_prompt .= ' Only output the translation, nothing else.';
+			$sys_prompt .= ' Only output the translated text, without quotes or explanations.';
 		}
 		$max_out = (int)($cfg['max_output_tokens'] ?? 0);
 		if ($format === 'gemini') {

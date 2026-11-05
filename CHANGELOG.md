@@ -1,5 +1,46 @@
 # Changelog
 
+## [2026.11.06] - 2026-11-05
+
+### Changed
+- Version synchronisée dans les READMEs et lien de soutien Ko-fi ajouté dans les réglages du plugin, le readme WordPress et les deux READMEs.
+
+## [2026.11.05] - 2026-11-05
+
+### Fixed
+- LinkedIn : le partage n'était pas atomique. Le meta `_pkliap_shared_at` étant écrit après l'upload/API, le cron de retry pouvait repartir pendant l'appel et publier le même article 2 ou 3 fois. Ajout d'un verrou `_pkliap_linkedin_share_lock` (15 min) et d'une clé d'idempotence `X-Restli-Idempotency-Key` sur `/rest/posts`.
+
+## [2026.10.36] - 2026-10-30
+
+### Fixed
+- Medium : suppression du canonical/og:url de la page traduite. Avec le canonical français, l'import Medium publiait l'article FR ; avec un canonical REST auto-référent, il créait un brouillon. Il importe désormais le titre/contenu anglais de la page.
+
+## [2026.10.35] - 2026-10-30
+
+### Fixed
+- Medium : la page traduite déclarait le canonical français ; le service d'import Medium suivait ce canonical et publiait l'article original en français. Canonical/og:url désormais auto-référents sur la version traduite, et HTTP 503 si la traduction est absente (plus d'import FR silencieux).
+
+## [2026.10.34] - 2026-10-27
+
+### Fixed
+- Instagram : conversion JPEG robuste pour les images >1440 px. GD direct avec qualité explicite, fallback Imagick, validation taille/MIME et régénération des fichiers vides (le JPEG 0 octet provoquait un HTTP 500 Meta).
+
+## [2026.10.33] - 2026-10-26
+
+### Added
+- Gemini : modèle de secours `gemini-3.1-flash-lite` (quota séparé) quand le modèle principal est en 429/indisponible, avec circuit 429 sur le primaire.
+- X : DeepL ajouté au chemin strict avant MyMemory (clé à valider) ; MyMemory reste le dernier recours.
+
+## [2026.10.32] - 2026-10-26
+
+### Fixed
+- Gemini : passage au modèle `gemini-3.5-flash-lite` (quota gratuit généreux) ; le modèle fait partie du hash de cache, donc un changement de modèle invalide les anciennes traductions.
+
+## [2026.10.31] - 2026-10-26
+
+### Fixed
+- X : la traduction est condensée pour tenir en **200 caractères lien compris**, sans « … » de troncature. Lien X en shortlink WordPress (`?p=ID`), budget strict, retry sur extrait plus court, repli titre et garde-fou texte vide.
+
 ## [2026.10.30] - 2026-10-26
 
 ### Added
