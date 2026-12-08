@@ -1,5 +1,46 @@
 # Changelog
 
+## [2026.12.13] - 2026-12-08
+
+### Changed
+- PK Punchline Sharing : aperçus LinkedIn/X alignés après des zones image de même hauteur ; l’image locale est visible dans l’aperçu X, avec un statut explicite si elle n’est pas publiée.
+- PK Punchline Sharing : affichage complet du thread X sans défilement interne ni cadre supplémentaire.
+
+## [2026.12.12] - 2026-12-08
+
+### Fixed
+- PK Punchline Sharing : correction de la fermeture prématurée de la grille de l’éditeur ; les deux colonnes restent côte à côte.
+
+## [2026.12.11] - 2026-12-08
+
+### Fixed
+- PK Punchline Sharing : réduction du breakpoint mobile afin de conserver FR et EN côte à côte dans l’admin.
+
+## [2026.12.10] - 2026-12-08
+
+### Fixed
+- PK Punchline Sharing : maintien des colonnes LinkedIn et X côte à côte sur les écrans de bureau.
+
+## [2026.12.9] - 2026-12-08
+
+### Changed
+- PK Punchline Sharing : éditeur réorganisé en deux colonnes FR/LinkedIn et EN/X, avec programmation et statuts regroupés en tête.
+
+### Fixed
+- PK Punchline Sharing : l’aperçu X ne présente plus une image locale comme publiée lorsque le média n’est pas confirmé sur X.
+
+## [2026.12.8] - 2026-12-08
+
+### Added
+- PK Punchline Sharing : route REST authentifiée pour synchroniser dans le calendrier une publication X effectuée manuellement (texte anglais, URL et IDs du thread).
+
+## [2026.12.7] - 2026-12-08
+
+### Fixed
+- PK Punchline Sharing : l’action « Traduire tout » enregistre une traduction anglaise intégrale ; la traduction automatique à la publication ne résume plus le texte pour le faire tenir dans un tweet.
+- PK Punchline Sharing : statuts LinkedIn/X affichés près de la programmation et dans chaque case calendrier, avec liens directs vers les publications existantes.
+- PK Punchline Sharing : une erreur X HTTP 402 « credits depleted » suspend les retries automatiques ; la relance redevient manuelle après résolution des crédits API.
+
 ## [2026.11.06] - 2026-11-05
 
 ### Changed

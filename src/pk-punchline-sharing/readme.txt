@@ -1,0 +1,234 @@
+=== PK Punchline Sharing ===
+Contributors: cmondary
+Tags: linkedin, x, twitter, punchline, scheduling, social
+Requires at least: 6.0
+Tested up to: 6.8
+Requires PHP: 7.4
+Stable tag: 2026.12.13
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Programme une punchline par jour et la publie sur LinkedIn en français et sur X en anglais.
+
+== Description ==
+
+PK Punchline Sharing est un plugin WordPress autonome, séparé de PK SocialSharing.
+Il gère un calendrier de punchlines quotidiennes :
+
+* une punchline par jour (réglable) sur les créneaux 10:00 → 14:00 ;
+* images (pièce jointe du mail ou URL) publiées avec LinkedIn et X ;
+* publication LinkedIn en français ;
+* publication X en anglais, traduction intégrale et thread automatique au-delà de 280 caractères ;
+* calendrier mensuel dans l’admin, statuts LinkedIn/X et liens directs vers les posts publiés ;
+* ingestion par mail via l’endpoint REST `pkpunchline/v1/ingest` ;
+* relances automatiques et manuelles en cas d’échec ;
+* backup JSON quotidien sur o2switch (passé, présent, à venir) ;
+* mode dry-run : simule LinkedIn/X sans publier, journalise textes et image ;
+* aperçus visuels LinkedIn et X dans la page d’édition.
+* réglages autonomes : copies locales des clés, bouton « Rendre autonome ».
+
+Le plugin ne publie pas les punchlines sur le site public : le calendrier WordPress
+sert de back-office de planification et de suivi.
+
+== Installation ==
+
+1. Copier le dossier `pk-punchline-sharing` dans `wp-content/plugins/`.
+2. Activer le plugin dans `Plugins`.
+3. Aller dans `PK Punchline > Réglages`.
+4. Les réglages LinkedIn, X et traduction vides héritent automatiquement de
+   PK SocialSharing. Le bouton « Importer les réglages PK SocialSharing » copie
+   les valeurs dans les options du plugin.
+5. Vérifier avec « Tester LinkedIn », « Tester X » et « Tester la traduction ».
+
+== Configuration des réseaux ==
+
+= LinkedIn =
+
+* Access token et Author URN (`urn:li:person:…` ou `urn:li:organization:…`).
+* Les valeurs vides sont lues dans PK SocialSharing.
+* Le refresh token, le Client ID et le Client Secret permettent de renouveler
+  automatiquement l’access token expiré.
+
+= X =
+
+* API Key, API Key Secret, Access Token, Access Token Secret (OAuth 1.0a).
+* Les valeurs vides sont lues dans PK SocialSharing.
+
+= Traduction =
+
+* Providers : Gemini, DeepL, MyMemory, OpenCode (ou héritage PK SocialSharing).
+* La version EN est obligatoire pour X. Si le champ EN est vide, elle est
+  traduite au moment de la publication, puis mise en cache sur la punchline.
+* En cas d’échec de traduction, X n’est pas publié en français : le statut
+  passe en erreur et une relance est possible.
+
+== Threads X ==
+
+* Champ EN ≤ 280 caractères : un tweet unique.
+* Champ EN > 280 caractères : thread numéroté, avec l’image sur le premier tweet.
+* La traduction complète conserve les idées et paragraphes au lieu de résumer le texte FR.
+* Si le champ EN reste vide, la traduction automatique à la publication est également complète.
+* L’aperçu X affiche le premier tweet et la liste complète du thread.
+* En cas d’échec au milieu du thread, la relance reprend au tweet suivant sans republier les précédents.
+
+== Images ==
+
+* Le mail peut contenir une image en pièce jointe (JPG, PNG, WebP, GIF)
+  ou une URL d’image dans le corps.
+* L’image est stockée dans la médiathèque WordPress (o2switch), puis
+  publiée avec le post LinkedIn et le tweet X.
+* Sans image, la punchline reste textuelle.
+* L’édition permet aussi d’ajouter, remplacer ou supprimer une image.
+
+== Aperçus LinkedIn / X ==
+
+* La page d’édition affiche un aperçu du post LinkedIn (français) et du tweet X (anglais).
+* Nom, avatar, texte, image et boutons sont repris du profil réel quand les API répondent.
+* « Générer une punchline EN courte » remplit l’aperçu sans enregistrer.
+* « Traduire tout le FR en EN » traduit puis enregistre le texte complet.
+* L’aperçu se met à jour en direct quand tu modifies le texte ou l’image.
+
+== Dry-run ==
+
+* `Réglages > Planification > Mode dry-run` : la punchline est programmée et
+  publiée dans WordPress, mais LinkedIn et X ne reçoivent rien.
+* Le journal contient le texte LinkedIn, le texte X, la longueur et l’image
+  qui auraient été envoyés.
+* Le calendrier affiche le statut « Dry-run ».
+* Repasser en mode réel puis cliquer sur « Relancer » pour publier.
+
+== Backup ==
+
+* Un snapshot JSON quotidien à 03:00 contient toutes les punchlines
+  (passées, présentes, à venir), les textes, les images (URL + chemin local)
+  et les statuts LinkedIn/X.
+* Dossier : `wp-content/pkpunchline-backups/` sur o2switch.
+* Les 30 derniers snapshots sont conservés.
+* Export manuel et téléchargement dans `Réglages > Backup`.
+
+== Calendrier ==
+
+* Vue mensuelle, navigation mois précédent / suivant.
+* Chaque journée affiche l’heure, un extrait et les statuts LinkedIn/X.
+* Les badges du calendrier ouvrent directement le post du réseau lorsqu’il existe.
+* « Prochaines punchlines » liste les prochains créneaux avec les statuts
+  LinkedIn et X.
+* L’édition permet de modifier le texte FR, la version EN, la date, l’heure,
+  de traduire manuellement, de publier immédiatement ou de relancer un réseau.
+
+== Créneaux ==
+
+Par défaut : `10:00`, `11:00`, `12:00`, `13:00`, `14:00`.
+Un seul post par jour : le prochain jour libre est choisi, au premier créneau.
+La date du jour est utilisable si le créneau est encore devant.
+
+== API REST ==
+
+Namespace : `pkpunchline/v1`. Authentification : mot de passe d’application
+WordPress avec la capacité `manage_options`.
+
+* `POST /ingest` — crée et programme une punchline.
+* `GET /calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` — liste les punchlines.
+* `GET /status` — état des réseaux, traduction, prochain créneau, compteurs.
+* `POST /cron` — force la publication des punchlines dues et les relances.
+* `POST /translate-preview` — teste une traduction FR → EN.
+* `POST /test/linkedin`, `POST /test/x` — tests en lecture seule.
+* `POST /retry` — relance un réseau (`linkedin` ou `x`).
+* `POST /mark-x-published` — enregistre un post/thread X publié manuellement (`id`, `text`, `url`, `post_ids`, `image_attached`).
+* `POST /delete` — met une punchline à la corbeille (id).
+* `POST /settings` — ajuste les réglages simples (activation réseaux, créneaux).
+* `POST /test/linkedin-media`, `POST /test/x-media` — testent l’upload d’une image sans publier.
+* `POST /backup` — écrit un snapshot JSON ; `GET /backup/list` — liste les snapshots.
+* `GET /log?limit=50` — journal des événements (dont les aperçus dry-run).
+* `POST /profiles/refresh` — recharge les profils LinkedIn/X des aperçus.
+* `POST /thread-preview` — découpe un texte en tweets de thread (test).
+
+Exemple d’ingestion :
+
+{
+  "text_fr": "La punchline en français…",
+  "text_en": "The English punchline… (optionnel)",
+  "date": "2026-12-10",
+  "time": "10:00",
+  "source": "email",
+  "subject": "Sujet du mail",
+  "message_id": "<id@mail>"
+}
+
+Sans `date`, le plugin prend le prochain créneau libre. `text_en` vide déclenche
+la traduction automatique à la publication.
+
+== Tâches planifiées ==
+
+* `pkp_cron_tick` toutes les 5 minutes : publie les punchlines dues et relance
+  les échecs.
+* `pkp_publish_punchline` : événement unique à l’heure programmée, en secours.
+* Le mailbot PKCLI appelle `POST /cron` à chaque cycle pour garantir la
+  ponctualité même sans trafic sur le site.
+
+== Format du mail ==
+
+Corps simple : la punchline française.
+
+Corps avancé :
+
+FR: La punchline française…
+EN: The English punchline…
+DATE: 2026-12-10
+HOUR: 11:00
+
+Ou deux blocs séparés par une ligne `---` (FR puis EN).
+
+== Changelog ==
+
+= 2026.12.13 =
+* Alignement des aperçus LinkedIn et X après leur zone image commune ; l’image choisie apparaît dans l’aperçu X sans être présentée comme publiée si elle ne l’est pas.
+* Le thread X s’affiche en entier, sans conteneur à défilement interne.
+
+= 2026.12.12 =
+* Correction du HTML de l’éditeur : le français et LinkedIn restent à gauche, l’anglais et X à droite, y compris sur écran étroit.
+
+= 2026.12.11 =
+* Les colonnes restent côte à côte jusqu’à 520 px ; la mise en pile est réservée aux très petits écrans.
+
+= 2026.12.10 =
+* Les colonnes LinkedIn et X restent côte à côte sur les écrans de bureau ; le repli en une colonne est réservé aux petits écrans.
+
+= 2026.12.7 =
+* La traduction complète est conservée à l’enregistrement et utilisée par défaut si EN est vide.
+* Statuts des deux réseaux rapprochés de la programmation ; badges du calendrier avec liens directs vers les posts.
+* Une erreur X HTTP 402 pour crédits épuisés suspend les retries automatiques jusqu’à une relance manuelle.
+
+= 2026.12.9 =
+* Éditeur réorganisé en deux colonnes FR/LinkedIn et EN/X, avec programmation et statuts regroupés en tête.
+* L’aperçu X distingue l’image prévue de l’image confirmée sur une publication réelle.
+* La sauvegarde enregistre si le média est confirmé sur X, y compris dans les sauvegardes.
+
+= 2026.12.8 =
+* Route REST sécurisée pour enregistrer une publication X faite manuellement, son texte EN, son lien et les posts du thread.
+
+= 2026.12.6 =
+* Threads X automatiques pour les textes EN > 280, avec tentative de post long Premium d’abord.
+* Reprise du thread au tweet suivant en cas d’échec, image sur le premier tweet.
+* Aperçu X du thread complet et bouton de traduction complète FR → EN.
+
+= 2026.12.5 =
+* Aperçus LinkedIn et X dans l’édition, avec profils réels, image et traduction à la demande.
+
+= 2026.12.4 =
+* Mode dry-run global (simulation LinkedIn/X, journal détaillé, statut Dry-run).
+
+= 2026.12.3 =
+* Images dans le mail, la médiathèque, LinkedIn et X.
+* Backup JSON quotidien sur o2switch (passé/présent/à venir).
+* Autonomie : copies locales des clés, bouton « Rendre autonome ».
+* Tests média LinkedIn/X et backup via REST.
+
+= 2026.12.2 =
+* Menu renommé « WP PK Punchline » (le plugin reste « PK Punchline Sharing »).
+* Sources des clés visibles dans les réglages : synchronisé depuis PK SocialSharing.
+* Test de bout en bout du mailbot punchline@ : OK.
+
+= 2026.12.1 =
+* Version initiale : calendrier, LinkedIn FR, X EN, traduction, ingestion REST,
+  relances, tests de connexion, héritage PK SocialSharing.
