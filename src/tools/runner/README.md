@@ -252,6 +252,65 @@ Logs : `tail -f /var/log/pk-x-runner.log`
 immédiatement après publication : un arrêt du script ne laisse pas de tweets non
 marqués derrière lui.
 
+## Collecteur de statistiques par post
+
+> **LinkedIn suspendu (2026-12-01).** Le 1er décembre, LinkedIn a affiché un
+> contrôle de sécurité (« activité inhabituelle ») après un rattrapage trop
+> dense (~1 000 pages analytics en une matinée, en deux processus parallèles).
+> Le collecteur ne lit plus LinkedIn par défaut ; il exige
+> `PK_ALLOW_LINKEDIN=1 --networks linkedin`, à n'utiliser qu'avec prudence.
+> LinkedIn ne garde d'ailleurs les analytics par post que ~110 jours.
+> Pour l'historique, préférer l'export officiel (Analytics → Exporter). (`post-stats.js`)
+
+Relève, dans la session ego-browser (aucune clé API), les compteurs des posts
+déjà partagés, puis les envoie au mu-plugin `pk-social-metrics`
+(`/wp-json/pk-metrics/v1/ingest`, runner token). La boucle d'apprentissage
+(`~/PKbots/loop` sur pkcli) consomme ensuite `/wp-json/pk-metrics/v1/rows`.
+
+| Réseau | Page lue | Métriques |
+|---|---|---|
+| X | statut du tweet | J'aime, réponses, reposts, **vues**, signets |
+| LinkedIn | page du post → `analytics/post-summary/urn:li:activity:…` | **impressions**, **membres atteints**, réactions, commentaires, repartages |
+| Instagram | page du post | J'aime, commentaires (`og:description`) |
+
+```bash
+node post-stats.js                 # 7 derniers jours, 3 réseaux, reprend les manquants du jour
+node post-stats.js --days 3 --limit 20 --verbose
+node post-stats.js --dry           # n'envoie rien, affiche les relevés
+```
+
+Reprise : un couple (post, réseau) déjà relevé aujourd'hui est ignoré, donc on
+peut relancer par petits lots. Facebook et Medium ne sont pas couverts ici
+(Facebook : DOM instable ; Medium : compte sans claps visible côté page).
+
+Planification macOS (`com.pk.post-stats.plist`, tous les jours à 21 h 45) :
+
+```bash
+sed "s|__RUNNER_DIR__|$PWD|" com.pk.post-stats.plist > ~/Library/LaunchAgents/com.pk.post-stats.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.pk.post-stats.plist
+```
+
+Logs : `~/.local/log/pk-post-stats.log` et `/tmp/pk-post-stats.out.log`.
+
+## Suivi des audiences
+
+Trois scripts relèvent les compteurs via ego-browser, en lecture seule et dans
+des espaces isolés :
+
+| Script | Donnée | CSV |
+|---|---|---|
+| `linkedin-followers.js` | Followers LinkedIn | `-wp/suivi-linkedin/followers.csv` |
+| `x-followers.js` | Followers X | `-wp/suivi-x/followers.csv` |
+| `medium-followers.js` | Followers Medium | `-wp/suivi-medium/followers.csv` |
+
+Exécuter un relevé ponctuel avec `node <script>.js`. Les jobs X et Medium
+(`com.pk.x-followers`, `com.pk.medium-followers`) sont planifiés à 09:10 et
+09:20. Le job `com.pk.keepawake-posts` maintient le Mac éveillé de 09:55 à
+14:15 pour les créneaux de partage.
+
+`instagram-backfill.js` est un outil de rattrapage ciblé ; vérifier sa
+configuration locale avant exécution. Il n'est pas planifié.
+
 ## Runner Medium
 
 `pk-medium-runner.js` réutilise ego-browser et ta session Medium (héritée de ton navigateur principal). Il ouvre

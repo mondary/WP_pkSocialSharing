@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.pk.keepawake-posts</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/caffeinate</string>
+        <string>-i</string>
+        <string>-s</string>
+        <string>-t</string>
+        <string>15600</string>
+    </array>
+
+    <!-- Garde le Mac éveillé de 09:55 à 14:15, fenêtre des 5 publications
+         quotidiennes et de leurs partages X/Medium (runners locaux). -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>9</integer>
+        <key>Minute</key>
+        <integer>55</integer>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/Users/clm/.local/log/pk-keepawake-posts.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/clm/.local/log/pk-keepawake-posts.err.log</string>
+</dict>
+</plist>

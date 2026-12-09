@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.15] - 2026-12-09
+
+### Added
+- Runners locaux : collecte des statistiques par publication, suivi quotidien
+  des followers X/LinkedIn/Medium et rattrapage Instagram ciblé ; jobs launchd
+  documentés, dont le maintien éveillé pendant les créneaux de publication.
+
 ## [2026.12.14] - 2026-12-09
 
 ### Changed

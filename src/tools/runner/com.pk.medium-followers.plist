@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.pk.medium-followers</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/node</string>
+        <string>/Users/clm/Documents/GitHub/PROJECTS/WP/WP_PKSocialSharing/src/tools/runner/medium-followers.js</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    </dict>
+
+    <!-- Relevé quotidien des followers Medium (lecture seule, via ego-browser). -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>9</integer>
+        <key>Minute</key>
+        <integer>20</integer>
+    </dict>
+
+    <key>Persistent</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/Users/clm/.local/log/pk-medium-followers.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/clm/.local/log/pk-medium-followers.err.log</string>
+</dict>
+</plist>
