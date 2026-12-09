@@ -1,10 +1,10 @@
-# PK SocialSharing
+# PK Social Auto Publisher
 
-<img src="ICON.png" alt="PK SocialSharing icon" width="96">
+<img src="ICON.png" alt="PK Social Auto Publisher icon" width="96">
 
 [🇫🇷 FR](README.md) · [🇬🇧 EN](README_en.md)
 
-Version **2026.11.06** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.14** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
 
 ✨ Plugin WordPress pour publier automatiquement ou manuellement les articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
 
@@ -27,7 +27,7 @@ Version **2026.11.06** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouar
 ## 🧠 Utilisation
 
 1. Installer et activer le plugin WordPress.
-2. Aller dans `WP Admin > PK SocialSharing`.
+2. Aller dans `WP Admin > PK Social Auto Publisher`.
 3. Configurer les réseaux nécessaires dans leurs onglets.
 4. Publier ou programmer un article WordPress.
 5. Vérifier le statut dans le dashboard ou dans la colonne “Partages” de la liste des articles.
@@ -79,7 +79,7 @@ Le code du plugin est dans :
 src/pk-linkedin-autopublish/
 ```
 
-Le nom du dossier reste `pk-linkedin-autopublish` pour compatibilité avec les installations existantes, mais le plugin affiché dans WordPress s’appelle désormais `PK SocialSharing`.
+Le nom du dossier reste `pk-linkedin-autopublish` pour compatibilité avec les installations existantes, mais le plugin affiché dans WordPress s’appelle désormais `PK Social Auto Publisher`.
 
 Les archives zip ne doivent pas être stockées dans `extension/`. Le seul emplacement de sortie pour les packages générés est `build/releases/`, ignoré par Git.
 
@@ -87,25 +87,27 @@ Pour générer un zip de première soumission WordPress.org :
 
 ```bash
 bash <(awk '/^```bash run$/{f=1;next}/^```$/{if(f){exit}}f' .agent/-pkwpsyncstore/SKILL.md) \
-  --local-dir /Users/clm/Documents/GitHub/PROJECTS/WP_PKSocialSharing/src/pk-linkedin-autopublish \
-  --zip --zip-slug pk-socialsharing
+  --local-dir /Users/clm/Documents/GitHub/PROJECTS/WP/WP_PKSocialSharing/src/pk-linkedin-autopublish \
+  --zip --zip-slug pk-social-auto-publisher
 ```
 
 Statut WordPress.org :
 
-- Slug assigné : `pk-socialsharing`.
-- Version soumise : `1.1.3`.
+- Ancien slug : `pk-socialsharing` (soumission rejetée le 2026-11-10 après 90 jours d’inactivité).
+- Nouveau nom public : `PK Social Auto Publisher`.
+- Nouveau slug demandé : `pk-social-auto-publisher`.
+- Version à resoumettre : `2026.12.14`.
 - Scan automatique WordPress.org : `Pass`.
-- Statut au 2026-06-16 : `Awaiting Review`.
-- Les prochaines mises à jour passeront par SVN après approbation.
+- Statut : rejetée pour inactivité ; courriel d’évaluation du 2026-06-18 retrouvé et points corrigés.
+- Prochaine étape : upload du zip et réponse au fil d’évaluation pour réserver le slug.
 
 ## 🧪 Installation
 
 Installation manuelle :
 
 1. Copier `src/pk-linkedin-autopublish/` dans `wp-content/plugins/pk-linkedin-autopublish/`.
-2. Activer `PK SocialSharing` depuis `Extensions`.
-3. Ouvrir `WP Admin > PK SocialSharing`.
+2. Activer `PK Social Auto Publisher` depuis `Extensions`.
+3. Ouvrir `WP Admin > PK Social Auto Publisher`.
 4. Configurer les réseaux souhaités.
 
 Mise à jour live :

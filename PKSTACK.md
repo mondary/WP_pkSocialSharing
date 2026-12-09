@@ -5,6 +5,6 @@
 | `wp-seo-audit` | Read-only SEO/performance baseline; current findings recorded in the hub project wiki. |
 | `ego-browser-user-policy` | WordPress admin inspection through isolated EGO only. |
 | `pk-ftp` | Backed up and deployed scoped live PHP/readme fixes; verified remote file hashes. |
-| `pk-commits` | CalVer bump, changelog and bilingual documentation sync; no commit or release created. |
+| `pk-commits` | CalVer bumps, changelog and bilingual documentation sync; separate commits and push for the approved workstreams. |
 | `wordpress-plugin-workflow` | Reorganized the Punchline Sharing editor and validated plugin PHP. |
 | `app-presence-sync` | Reviewed; this is an internal WordPress admin UI, so no public landing or hub update applies. |

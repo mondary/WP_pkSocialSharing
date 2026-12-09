@@ -1,0 +1,35 @@
+			#wp-admin-bar-pkliap-alerts > a.ab-item{
+				padding:0 7px !important;
+				display:inline-flex !important;
+				align-items:center !important;
+				justify-content:center !important;
+				gap:4px !important;
+				height:32px !important;
+				line-height:32px !important;
+				overflow:hidden !important;
+				color:#fff !important;
+			}
+			#wp-admin-bar-pkliap-alerts > a.ab-item .ab-icon.dashicons-share{
+				font-size:18px;
+				width:20px;
+				height:20px;
+				line-height:1;
+				flex:0 0 auto;
+			}
+			#wp-admin-bar-pkliap-alerts > a.ab-item .pkliap-badge{
+				display:inline-flex;
+				align-items:center;
+				justify-content:center;
+				min-width:15px;
+				height:15px;
+				margin:0 0 0 1px;
+				padding:0 4px;
+				border-radius:999px;
+				background:#ef4444;
+				color:#fff;
+				font-size:10px;
+				font-weight:700;
+				line-height:1;
+				vertical-align:middle;
+				flex:0 0 auto;
+			}

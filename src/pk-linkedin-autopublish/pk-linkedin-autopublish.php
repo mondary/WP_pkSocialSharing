@@ -3,9 +3,9 @@ if (function_exists('opcache_invalidate')) {
 	opcache_invalidate(__FILE__, true);
 }
 /**
- * Plugin Name: PK SocialSharing
- * Description: Publie automatiquement vos nouveaux articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
- * Version: 2026.11.06
+ * Plugin Name: Mondary Social Publisher
+ * Description: Automatically publishes your WordPress posts to LinkedIn, X, Facebook, Instagram, Threads and Medium.
+ * Version: 2026.12.14
  * Author: cmondary
  * Author URI: https://github.com/mondary
  * License: GPLv2 or later
@@ -46,7 +46,6 @@ final class PKLIAP_Plugin {
 	const META_MEDIUM_POST_URL = '_pkliap_medium_post_url';
 	const CRON_RETRY_HOOK = 'pkliap_retry_pending_shares';
 	const SYNC_NAMESPACE = 'pksocialsharing/v1';
-	const SYNC_SLUG = 'pk-linkedin-autopublish';
 	// Texte X : 200 caractères maximum, lien compris. X autorise 280, mais on
 	// garde une marge et on impose une traduction condensée, jamais tronquée.
 	const X_TEXT_MAX_CHARS = 200;
@@ -62,10 +61,10 @@ final class PKLIAP_Plugin {
 		add_action('admin_bar_menu', [__CLASS__, 'admin_bar_menu'], 100);
 		add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_plugins_icon']);
 		add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_admin_list_styles']);
+		add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_admin_assets']);
+		add_action('admin_enqueue_scripts', [__CLASS__, 'enqueue_admin_bar_assets']);
+		add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_admin_bar_assets']);
 		add_action('wp_head', [__CLASS__, 'output_frontend_opengraph_tags'], 5);
-		if (defined('PKLIAP_ENABLE_SYNC_ROUTES') && PKLIAP_ENABLE_SYNC_ROUTES) {
-			add_action('rest_api_init', [__CLASS__, 'register_rest_routes']);
-		}
 		// Les routes x-browser ont leur propre authentification (token + option) et
 		// n'écrivent aucun fichier: elles s'enregistrent toujours, sans PKLIAP_ENABLE_SYNC_ROUTES.
 		add_action('rest_api_init', [__CLASS__, 'register_x_browser_routes']);
@@ -111,7 +110,7 @@ final class PKLIAP_Plugin {
 		if (!isset($schedules['pkliap_five_minutes'])) {
 			$schedules['pkliap_five_minutes'] = [
 				'interval' => 5 * MINUTE_IN_SECONDS,
-				'display' => 'Every 5 minutes (PK SocialSharing)',
+				'display' => 'Every 5 minutes (Mondary Social Publisher)',
 			];
 		}
 		return $schedules;
@@ -183,6 +182,25 @@ final class PKLIAP_Plugin {
 			.pkliap-share-icon code{display:none}
 			@media screen and (max-width:782px){.column-pkliap_share_status{width:auto}.pkliap-share-list{max-width:none}}
 		');
+	}
+
+	public static function enqueue_admin_assets(string $hook): void {
+		$page = isset($_GET['page']) ? sanitize_key((string) wp_unslash($_GET['page'])) : '';
+		if ($page !== 'mondary-social-publisher') {
+			return;
+		}
+
+		$ver = self::get_plugin_version();
+		wp_enqueue_style('pkliap-admin', plugins_url('assets/admin.css', __FILE__), [], $ver);
+		wp_enqueue_script('pkliap-admin', plugins_url('assets/admin.js', __FILE__), [], $ver, true);
+	}
+
+	public static function enqueue_admin_bar_assets(): void {
+		if (!is_admin_bar_showing()) {
+			return;
+		}
+
+		wp_enqueue_style('pkliap-admin-bar', plugins_url('assets/admin-bar.css', __FILE__), [], self::get_plugin_version());
 	}
 
 	public static function output_frontend_opengraph_tags(): void {
@@ -437,20 +455,6 @@ final class PKLIAP_Plugin {
 		}
 		$html .= '</div>';
 		return $html;
-	}
-
-	public static function register_rest_routes(): void {
-		register_rest_route(self::SYNC_NAMESPACE, '/sync-plugin/manifest', [
-			'methods' => 'GET',
-			'permission_callback' => static fn() => current_user_can('manage_options'),
-			'callback' => [__CLASS__, 'rest_manifest'],
-		]);
-
-		register_rest_route(self::SYNC_NAMESPACE, '/sync-plugin', [
-			'methods' => 'POST',
-			'permission_callback' => static fn() => current_user_can('manage_options'),
-			'callback' => [__CLASS__, 'rest_sync'],
-		]);
 	}
 
 	public static function register_x_browser_routes(): void {
@@ -1114,142 +1118,6 @@ final class PKLIAP_Plugin {
 		self::update_options(['medium_browser_last_run_at' => time(), 'medium_browser_last_status' => $status]);
 	}
 
-	public static function rest_manifest(WP_REST_Request $request): WP_REST_Response {
-		$base_dir = plugin_dir_path(__FILE__);
-		$files = self::sync_collect_files($base_dir);
-
-		return new WP_REST_Response([
-			'slug' => self::SYNC_SLUG,
-			'version' => self::get_plugin_version(),
-			'base' => basename($base_dir),
-			'files' => array_values($files),
-		], 200);
-	}
-
-	public static function rest_sync(WP_REST_Request $request): WP_REST_Response {
-		$params = $request->get_json_params();
-		if (!is_array($params)) {
-			return new WP_REST_Response(['error' => 'JSON invalide'], 400);
-		}
-
-		$dry_run = !empty($params['dry_run']);
-		$files = isset($params['files']) && is_array($params['files']) ? $params['files'] : [];
-		$delete_paths = isset($params['delete_paths']) && is_array($params['delete_paths']) ? $params['delete_paths'] : [];
-
-		$base_dir = plugin_dir_path(__FILE__);
-		$written = [];
-		$deleted = [];
-		$errors = [];
-
-		foreach ($files as $item) {
-			$rel = is_array($item) ? (string)($item['path'] ?? '') : '';
-			$content_b64 = is_array($item) ? (string)($item['content_b64'] ?? '') : '';
-			if (!$rel || !$content_b64) {
-				$errors[] = ['type' => 'file', 'message' => 'Entrée fichier invalide'];
-				continue;
-			}
-			$rel = ltrim($rel, '/');
-			if (!self::sync_is_safe_rel_path($rel)) {
-				$errors[] = ['type' => 'file', 'path' => $rel, 'message' => 'Chemin interdit'];
-				continue;
-			}
-
-			if (!$dry_run) {
-				$abs = $base_dir . $rel;
-				$dir = dirname($abs);
-				if (!is_dir($dir) && !wp_mkdir_p($dir)) {
-					$errors[] = ['type' => 'file', 'path' => $rel, 'message' => 'Impossible de créer le dossier'];
-					continue;
-				}
-				$decoded = base64_decode($content_b64, true);
-				if ($decoded === false) {
-					$errors[] = ['type' => 'file', 'path' => $rel, 'message' => 'base64 invalide'];
-					continue;
-				}
-				if (file_put_contents($abs, $decoded) === false) {
-					$errors[] = ['type' => 'file', 'path' => $rel, 'message' => 'Écriture échouée'];
-					continue;
-				}
-			}
-
-			$written[] = $rel;
-		}
-
-		foreach ($delete_paths as $rel) {
-			$rel = is_string($rel) ? ltrim($rel, '/') : '';
-			if (!$rel) {
-				continue;
-			}
-			if (!self::sync_is_safe_rel_path($rel)) {
-				$errors[] = ['type' => 'delete', 'path' => $rel, 'message' => 'Chemin interdit'];
-				continue;
-			}
-			if (!$dry_run) {
-				$abs = $base_dir . $rel;
-				if (file_exists($abs) && is_file($abs) && !unlink($abs)) {
-					$errors[] = ['type' => 'delete', 'path' => $rel, 'message' => 'Suppression échouée'];
-					continue;
-				}
-			}
-			$deleted[] = $rel;
-		}
-
-		$status = $errors ? 207 : 200;
-		return new WP_REST_Response([
-			'slug' => self::SYNC_SLUG,
-			'dry_run' => $dry_run,
-			'written' => $written,
-			'deleted' => $deleted,
-			'errors' => $errors,
-		], $status);
-	}
-
-	private static function sync_is_safe_rel_path(string $rel): bool {
-		if ($rel === '' || strpos($rel, "\0") !== false) {
-			return false;
-		}
-		// Prevent traversal.
-		if (strpos($rel, '..') !== false || strncmp($rel, '.', 1) === 0) {
-			return false;
-		}
-		// Only allow a safe set of characters.
-		return (bool)preg_match('#^[A-Za-z0-9/_\.-]+$#', $rel);
-	}
-
-	private static function sync_collect_files(string $base_dir): array {
-		$base_dir = trailingslashit($base_dir);
-		$rii = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base_dir, FilesystemIterator::SKIP_DOTS));
-		$files = [];
-		foreach ($rii as $file) {
-			/** @var SplFileInfo $file */
-			if (!$file->isFile()) {
-				continue;
-			}
-			$abs = $file->getPathname();
-			$rel = str_replace($base_dir, '', $abs);
-			$rel = str_replace('\\', '/', $rel);
-
-			// Skip runtime/generated.
-			if (strpos($rel, '/.DS_Store') !== false || strpos($rel, '/.git') !== false || strpos($rel, '/node_modules/') !== false) {
-				continue;
-			}
-			if (!self::sync_is_safe_rel_path($rel)) {
-				continue;
-			}
-			$content = file_get_contents($abs);
-			if ($content === false) {
-				continue;
-			}
-			$files[$rel] = [
-				'path' => $rel,
-				'size' => strlen($content),
-				'sha1' => sha1($content),
-			];
-		}
-		ksort($files);
-		return $files;
-	}
-
 	private static function get_plugin_version(): string {
 		$data = get_file_data(__FILE__, ['Version' => 'Version'], 'plugin');
 		$ver = is_array($data) ? (string)($data['Version'] ?? '') : '';
@@ -1392,7 +1260,6 @@ final class PKLIAP_Plugin {
 			'translate_openai_compat_endpoint' => 'http://127.0.0.1:1234/v1',
 			'translate_openai_compat_key' => '',
 			'translate_openai_compat_model' => '',
-			'translate_apple_binary' => '', // chemin absolu du helper compilé
 			'last_translate_error' => '',
 			'last_translate_error_at' => 0,
 			'last_translate_ok_at' => 0,
@@ -1462,18 +1329,18 @@ final class PKLIAP_Plugin {
 
 	public static function admin_menu(): void {
 		add_menu_page(
-			'WP PK SocialSharing',
-			'WP PK SocialSharing',
+			'Mondary Social Publisher',
+			'Mondary Social Publisher',
 			'manage_options',
-			'pk-socialsharing',
+			'mondary-social-publisher',
 			[__CLASS__, 'render_settings_page']
 		);
 		add_submenu_page(
-			'pk-socialsharing',
-			'WP PK SocialSharing',
+			'mondary-social-publisher',
+			'Mondary Social Publisher',
 			'Réglages',
 			'manage_options',
-			'pk-socialsharing',
+			'mondary-social-publisher',
 			[__CLASS__, 'render_settings_page']
 		);
 	}
@@ -1613,7 +1480,7 @@ final class PKLIAP_Plugin {
 
 		// === Traduction : provider global + réglages par provider ===
 		if (array_key_exists('translate_provider', $value)) {
-			$allowed_providers = ['none', 'deepl', 'mymemory', 'gemini', 'zai_glm', 'opencode', 'openai_compat', 'apple_native'];
+			$allowed_providers = ['none', 'deepl', 'mymemory', 'gemini', 'zai_glm', 'opencode', 'openai_compat'];
 			$out['translate_provider'] = in_array((string)$value['translate_provider'], $allowed_providers, true) ? (string)$value['translate_provider'] : 'none';
 		} else {
 			$out['translate_provider'] = (string)$current['translate_provider'];
@@ -1638,7 +1505,6 @@ final class PKLIAP_Plugin {
 		$out['translate_openai_compat_endpoint'] = array_key_exists('translate_openai_compat_endpoint', $value) ? esc_url_raw((string)$value['translate_openai_compat_endpoint']) : (string)$current['translate_openai_compat_endpoint'];
 		$out['translate_openai_compat_key'] = array_key_exists('translate_openai_compat_key', $value) ? sanitize_text_field((string)$value['translate_openai_compat_key']) : (string)$current['translate_openai_compat_key'];
 		$out['translate_openai_compat_model'] = array_key_exists('translate_openai_compat_model', $value) ? sanitize_text_field((string)$value['translate_openai_compat_model']) : (string)$current['translate_openai_compat_model'];
-		$out['translate_apple_binary'] = array_key_exists('translate_apple_binary', $value) ? sanitize_text_field((string)$value['translate_apple_binary']) : (string)$current['translate_apple_binary'];
 		// === Langue par réseau ===
 		$share_lang_keys = ['linkedin_share_lang', 'x_share_lang', 'fb_share_lang', 'ig_share_lang', 'threads_share_lang', 'medium_share_lang'];
 		$allowed_langs = array_keys(self::available_share_languages());
@@ -1766,7 +1632,7 @@ final class PKLIAP_Plugin {
 		self::maybe_recheck_network_errors($active_network, $opt);
 		$opt = self::get_options();
 		$pending_alerts = self::collect_pending_alerts($opt);
-		$settings_base_url = menu_page_url('pk-socialsharing', false);
+		$settings_base_url = menu_page_url('mondary-social-publisher', false);
 		$link_tab_dashboard = remove_query_arg('network', $settings_base_url);
 		$link_tab_linkedin = add_query_arg('network', 'linkedin', $settings_base_url);
 		$link_tab_x = add_query_arg('network', 'x', $settings_base_url);
@@ -1869,110 +1735,9 @@ final class PKLIAP_Plugin {
 
 		?>
 		<div class="wrap">
-			<h1>PK SocialSharing <span style="font-size:12px;opacity:.7;font-weight:600;">v<?php echo esc_html(self::get_plugin_version()); ?></span></h1>
+			<h1>Mondary Social Publisher <span style="font-size:12px;opacity:.7;font-weight:600;">v<?php echo esc_html(self::get_plugin_version()); ?></span></h1>
 			<p>Publication automatique sur LinkedIn lors de la mise en ligne d’un article (image mise en avant + extrait + lien).</p>
 
-			<style>
-				.pks-modern{
-					--pks-card:#fff;
-					--pks-text:#0f172a;
-					--pks-muted:#64748b;
-					--pks-border:#e5e7eb;
-					--pks-bg:#f8fafc;
-					--pks-radius:10px;
-					color:var(--pks-text);
-				}
-				.pks-grid{display:grid;grid-template-columns:1fr;gap:16px;max-width:none}
-				@media (min-width: 980px){ .pks-grid{grid-template-columns:1fr 1fr} }
-				.pks-card{
-					background:var(--pks-card);
-					border:1px solid var(--pks-border);
-					border-radius:var(--pks-radius);
-					padding:16px;
-					box-shadow:0 1px 2px rgba(0,0,0,.03);
-				}
-				.pks-card--wide{grid-column:1 / -1}
-				.pks-card-title{
-					font-size:13px;font-weight:700;margin:0 0 14px;padding:0 0 10px;
-					border-bottom:1px solid var(--pks-border);display:flex;justify-content:space-between;align-items:center;
-				}
-				.pks-info{font-size:13px;line-height:1.55;color:var(--pks-muted)}
-				.pks-card code{background:#f3f4f6;padding:1px 6px;border-radius:6px;font-size:12px}
-				.pks-card .form-table{width:100%;margin:0;table-layout:fixed}
-				.pks-card .form-table th{width:clamp(160px,34%,240px)}
-				.pks-card .form-table td{min-width:0}
-				.pks-card input.regular-text,
-				.pks-card textarea,
-				.pks-card input[type="text"],
-				.pks-card input[type="url"],
-				.pks-card input[type="password"]{width:100%;max-width:100%;box-sizing:border-box}
-				.pks-card--accent-blue{border-top:4px solid #3b82f6}
-				.pks-card--accent-purple{border-top:4px solid #a855f7}
-				.pks-card--accent-ok{border-top:4px solid #10b981}
-				.pks-card--accent-warn{border-top:4px solid #f59e0b}
-				.pks-card--accent-bad{border-top:4px solid #ef4444}
-				.pks-actions-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-				.pks-actions-row form{margin:0}
-				.pks-pill{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;background:rgba(0,0,0,.06);font-size:12px}
-				.pks-pill--ok{background:rgba(16,185,129,.14)}
-				.pks-pill--warn{background:rgba(245,158,11,.16)}
-				.pks-pill--bad{background:rgba(239,68,68,.14)}
-				.pks-checksplit{display:grid;grid-template-columns:1fr;gap:10px}
-				.pks-publication-split{display:grid;grid-template-columns:1fr;gap:10px}
-				.pks-network-tabs{display:flex;gap:8px;align-items:center;margin:0 0 14px}
-				.pks-network-tab{
-					display:inline-flex;align-items:center;gap:6px;
-					padding:8px 12px;border-radius:999px;text-decoration:none;
-					border:1px solid var(--pks-border);background:#fff;color:#0f172a;font-weight:600;
-				}
-				.pks-network-tab.is-active{background:#0f172a;color:#fff;border-color:#0f172a}
-				.pks-network-pill{display:inline-flex;align-items:center;gap:4px;font-size:11px;opacity:.9}
-				.pks-network-dot{width:8px;height:8px;border-radius:50%;display:inline-block;background:#94a3b8;box-shadow:0 0 0 2px rgba(148,163,184,.16)}
-				.pks-network-dot--ok{background:#22c55e;box-shadow:0 0 0 2px rgba(34,197,94,.18)}
-				.pks-network-dot--warn{background:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.2)}
-				.pks-network-dot--bad{background:#ef4444;box-shadow:0 0 0 2px rgba(239,68,68,.18)}
-				.pks-network-tab.is-active .pks-network-dot{box-shadow:0 0 0 2px rgba(255,255,255,.22)}
-				.pks-checklist{display:flex;flex-direction:column;gap:10px;margin:0}
-				.pks-checkrow{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--pks-border);border-radius:var(--pks-radius);background:var(--pks-bg)}
-				.pks-checkrow strong{display:block;font-size:13px}
-				.pks-checkrow p{margin:2px 0 0;font-size:12px;color:var(--pks-muted)}
-				.pks-publication-table{border-collapse:separate;border-spacing:0 12px}
-				.pks-publication-table tr{background:var(--pks-bg);border:1px solid var(--pks-border)}
-				.pks-publication-table th,
-				.pks-publication-table td{display:block;width:100%;box-sizing:border-box}
-				.pks-publication-table th{padding:12px 14px 0;font-size:13px}
-				.pks-publication-table td{padding:10px 14px 14px}
-				.pks-publication-table label{display:block;margin:0 0 8px}
-				.pks-publication-table .pks-inline{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
-				.pks-publication-grid{display:flex;flex-direction:column;gap:12px}
-				.pks-text-grid{display:grid;grid-template-columns:1fr;gap:12px}
-				.pks-subbox{background:#fff;border:1px solid var(--pks-border);border-radius:8px;padding:10px}
-				.pks-subtitle{margin:0 0 8px;font-weight:600;font-size:12px;color:#111827}
-				.pks-subbox label{margin:0 0 6px}
-				.pks-utm-grid{display:grid;grid-template-columns:1fr;gap:8px;margin-top:8px}
-				.pks-utm-field{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center}
-				.pks-utm-field input{width:100%;max-width:none}
-				.pks-dashboard-share-list{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-				.pks-dashboard-share-icon{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #dcdcde;border-radius:50%;background:#f6f7f7;color:#8c8f94;text-decoration:none;box-sizing:border-box}
-				.pks-dashboard-share-icon svg{width:16px;height:16px;display:block;fill:currentColor}
-				.pks-dashboard-share-icon.is-shared{color:var(--pkliap-share-color);border-color:color-mix(in srgb,var(--pkliap-share-color) 42%,#dcdcde);background:color-mix(in srgb,var(--pkliap-share-color) 10%,#fff)}
-				.pks-dashboard-share-icon.is-missing{filter:grayscale(1);opacity:.5}
-				a.pks-dashboard-share-icon:hover{transform:translateY(-1px);box-shadow:0 1px 3px rgba(0,0,0,.14)}
-				.pks-dashboard-share-icon code{display:none}
-				.pks-recap-network{display:flex;align-items:center;gap:8px}
-				.pks-recap-icon{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#f6f7f7;color:var(--pkliap-share-color);border:1px solid color-mix(in srgb,var(--pkliap-share-color) 35%,#dcdcde)}
-				.pks-recap-icon svg{width:14px;height:14px;fill:currentColor;display:block}
-				.pks-publication-table tbody{display:block}
-				.pks-publication-table tr{display:block;border-radius:10px}
-				@media (min-width: 1200px){
-					.pks-text-grid{grid-template-columns:1.1fr .9fr}
-				}
-				@media (min-width: 1080px){
-					.pks-checksplit{grid-template-columns:repeat(2,minmax(0,1fr))}
-					.pks-publication-split{grid-template-columns:repeat(3,minmax(0,1fr))}
-					.pks-publication-split > .pks-checklist{display:contents}
-				}
-			</style>
 
 			<?php
 			$flash = self::get_flash();
@@ -2131,7 +1896,7 @@ final class PKLIAP_Plugin {
 											<?php endforeach; ?>
 										</select>
 										<p class="description" style="margin-top:6px;">
-											Recos : <strong>DeepL</strong> = qualité ref (CB requise, 500k chars/mois gratuit). <strong>MyMemory</strong> = gratuit sans CB. <strong>Apple FoundationModels</strong> = local macOS 26+, zéro coût, 100% privé (compile <code>src/tools/translator/apple-translator/build.sh</code>). <strong>OpenAI-compat</strong> = local via LM Studio/mlx_lm/llama.cpp.
+											Recos : <strong>DeepL</strong> = qualité ref (CB requise, 500k chars/mois gratuit). <strong>MyMemory</strong> = gratuit sans CB. <strong>OpenAI-compat</strong> = local via LM Studio/mlx_lm/llama.cpp.
 										</p>
 									</td>
 								</tr>
@@ -2254,17 +2019,6 @@ final class PKLIAP_Plugin {
 										</p>
 									</td>
 								</tr>
-								<tr data-pks-tr-row="apple_native" style="<?php echo esc_attr($show('apple_native')); ?>">
-									<th scope="row">Apple FoundationModels — Binaire</th>
-									<td>
-										<input class="regular-text" type="text" name="<?php echo esc_attr(self::OPT_KEY); ?>[translate_apple_binary]" value="<?php echo esc_attr((string)$opt['translate_apple_binary']); ?>" placeholder="/chemin/absolu/vers/apple-translator"/>
-										<p class="description">
-											Helper Swift natif macOS 26+. Compiler avec : <code>src/tools/translator/apple-translator/build.sh</code>.<br/>
-											Puis coller le chemin du binaire ci-dessus. Aucune clé API, 100% local.
-										</p>
-									</td>
-								</tr>
-
 								<tr>
 									<th scope="row">État</th>
 									<td>
@@ -2284,20 +2038,6 @@ final class PKLIAP_Plugin {
 								</tr>
 							</table>
 							<?php submit_button('Enregistrer', 'primary', 'submit', false); ?>
-							<script>
-								(function() {
-									var sel = document.querySelector('select[name="<?php echo esc_js(self::OPT_KEY); ?>[translate_provider]"]');
-									if (!sel) return;
-									function refresh() {
-										var rows = document.querySelectorAll('[data-pks-tr-row]');
-										rows.forEach(function(r) {
-											r.style.display = (r.getAttribute('data-pks-tr-row') === sel.value) ? '' : 'none';
-										});
-									}
-									sel.addEventListener('change', refresh);
-									refresh();
-								})();
-							</script>
 						</form>
 					</div>
 				<?php elseif ($active_network === 'x'): ?>
@@ -2489,11 +2229,11 @@ final class PKLIAP_Plugin {
 									<?php
 									$xbr_count = self::x_browser_daily_count($opt);
 									$xbr_last = (int)$opt['x_browser_last_run_at'];
-									$xbr_last_label = $xbr_last ? esc_html(wp_date('Y-m-d H:i', $xbr_last)) : 'jamais';
+									$xbr_last_label = $xbr_last ? wp_date('Y-m-d H:i', $xbr_last) : 'jamais';
 									$xbr_last_status = (string)$opt['x_browser_last_status'];
 									?>
 									<span class="pks-pill <?php echo !empty($opt['x_browser_enabled']) ? 'pks-pill--ok' : 'pks-pill--mute'; ?>"><?php echo !empty($opt['x_browser_enabled']) ? 'ACTIF' : 'INACTIF'; ?></span>
-									<span style="margin-left:8px;">Aujourd'hui: <strong><?php echo (int)$xbr_count; ?></strong> / <?php echo (int)$opt['x_browser_daily_cap']; ?> — Dernier run: <?php echo $xbr_last_label; ?><?php echo $xbr_last_status !== '' ? ' (' . esc_html($xbr_last_status) . ')' : ''; ?></span>
+									<span style="margin-left:8px;">Aujourd'hui: <strong><?php echo (int)$xbr_count; ?></strong> / <?php echo (int)$opt['x_browser_daily_cap']; ?> — Dernier run: <?php echo esc_html($xbr_last_label); ?><?php echo $xbr_last_status !== '' ? ' (' . esc_html($xbr_last_status) . ')' : ''; ?></span>
 								</td>
 							</tr>
 							<tr>
@@ -3509,7 +3249,7 @@ final class PKLIAP_Plugin {
 					</div>
 				</div>
 				<?php endif; ?>
-				<p class="description" style="margin:12px 0 0;">Soutenir PK SocialSharing : <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener">Ko-fi</a></p>
+				<p class="description" style="margin:12px 0 0;">Soutenir Mondary Social Publisher : <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener">Ko-fi</a></p>
 			</div>
 		</div>
 		<?php
@@ -5187,7 +4927,7 @@ final class PKLIAP_Plugin {
 			return;
 		}
 		$screen = function_exists('get_current_screen') ? get_current_screen() : null;
-		if ($screen && strpos((string)$screen->id, 'pk-socialsharing') !== false) {
+		if ($screen && strpos((string)$screen->id, 'mondary-social-publisher') !== false) {
 			return;
 		}
 
@@ -5196,7 +4936,7 @@ final class PKLIAP_Plugin {
 			return;
 		}
 
-		echo '<div class="notice notice-warning"><p><strong>PK SocialSharing :</strong> ' . esc_html(implode(' ', $alerts)) . '</p></div>';
+		echo '<div class="notice notice-warning"><p><strong>Mondary Social Publisher :</strong> ' . esc_html(implode(' ', $alerts)) . '</p></div>';
 	}
 
 	public static function admin_bar_menu(WP_Admin_Bar $admin_bar): void {
@@ -5207,7 +4947,7 @@ final class PKLIAP_Plugin {
 		$alerts = self::collect_pending_alerts(self::get_options());
 		$count = $alerts ? count($alerts) : 0;
 
-		// Node toujours visible : raccourci vers la page PK SocialSharing.
+		// Node toujours visible : raccourci vers la page Mondary Social Publisher.
 		$label = '<span class="ab-icon dashicons dashicons-share"></span>';
 		if ($count > 0) {
 			$label .= '<span class="pkliap-badge" aria-hidden="true">' . esc_html((string)$count) . '</span>';
@@ -5218,54 +4958,12 @@ final class PKLIAP_Plugin {
 			'href' => self::settings_url(),
 			'meta' => [
 				'title' => $count > 0
-					? $count . ' alerte' . ($count > 1 ? 's' : '') . ' SocialSharing : ' . implode(' | ', $alerts)
-					: 'PK SocialSharing — réglages',
-				'aria-label' => $count > 0 ? ('SocialSharing : ' . $count . ' alerte' . ($count > 1 ? 's' : '')) : 'PK SocialSharing',
+					? $count . ' alerte' . ($count > 1 ? 's' : '') . ' Mondary Social Publisher : ' . implode(' | ', $alerts)
+					: 'Mondary Social Publisher — réglages',
+				'aria-label' => $count > 0 ? ('Mondary Social Publisher : ' . $count . ' alerte' . ($count > 1 ? 's' : '')) : 'Mondary Social Publisher',
 			],
 		]);
 
-		add_action('admin_head', [__CLASS__, 'admin_bar_badge_css']);
-		add_action('wp_head', [__CLASS__, 'admin_bar_badge_css']);
-	}
-
-	public static function admin_bar_badge_css(): void {
-		echo '<style>
-			#wp-admin-bar-pkliap-alerts > a.ab-item{
-				padding:0 7px !important;
-				display:inline-flex !important;
-				align-items:center !important;
-				justify-content:center !important;
-				gap:4px !important;
-				height:32px !important;
-				line-height:32px !important;
-				overflow:hidden !important;
-				color:#fff !important;
-			}
-			#wp-admin-bar-pkliap-alerts > a.ab-item .ab-icon.dashicons-share{
-				font-size:18px;
-				width:20px;
-				height:20px;
-				line-height:1;
-				flex:0 0 auto;
-			}
-			#wp-admin-bar-pkliap-alerts > a.ab-item .pkliap-badge{
-				display:inline-flex;
-				align-items:center;
-				justify-content:center;
-				min-width:15px;
-				height:15px;
-				margin:0 0 0 1px;
-				padding:0 4px;
-				border-radius:999px;
-				background:#ef4444;
-				color:#fff;
-				font-size:10px;
-				font-weight:700;
-				line-height:1;
-				vertical-align:middle;
-				flex:0 0 auto;
-			}
-		</style>';
 	}
 
 	private static function maybe_notify_admin_failure(string $net, int $post_id, string $msg): void {
@@ -5316,7 +5014,7 @@ final class PKLIAP_Plugin {
 		if ($guidance) {
 			$body .= "\n" . $guidance . "\n";
 		}
-		$body .= "\nReglages : " . admin_url('admin.php?page=pk-socialsharing') . "\n";
+		$body .= "\nReglages : " . admin_url('admin.php?page=mondary-social-publisher') . "\n";
 
 		if (wp_mail($to, $subject, $body)) {
 			$recent[] = $hash;
@@ -5844,7 +5542,7 @@ final class PKLIAP_Plugin {
 			return new WP_Error('pkliap_ig_image_resize', 'Instagram: dossier uploads indisponible.');
 		}
 
-		$out_dir = trailingslashit((string)$uploads['basedir']) . 'pk-socialsharing-instagram';
+		$out_dir = trailingslashit((string)$uploads['basedir']) . 'mondary-social-publisher-instagram';
 		if (!wp_mkdir_p($out_dir)) {
 			return new WP_Error('pkliap_ig_image_resize', 'Instagram: impossible de créer le dossier image compatible.');
 		}
@@ -5852,12 +5550,12 @@ final class PKLIAP_Plugin {
 		$stamp = is_readable($file) ? (string)filemtime($file) : '0';
 		$hash = substr(md5($file . '|' . $stamp . '|' . $src_x . '|' . $src_y . '|' . $src_w . '|' . $src_h . '|' . $dest_w . '|' . $dest_h), 0, 12);
 		$out_file = trailingslashit($out_dir) . 'ig-' . $attachment_id . '-' . $hash . '.jpg';
-		$out_url = trailingslashit((string)$uploads['baseurl']) . 'pk-socialsharing-instagram/' . basename($out_file);
+		$out_url = trailingslashit((string)$uploads['baseurl']) . 'mondary-social-publisher-instagram/' . basename($out_file);
 		if (self::instagram_jpeg_is_valid($out_file)) {
 			return $out_url;
 		}
 		if (is_file($out_file)) {
-			@unlink($out_file);
+			wp_delete_file($out_file);
 		}
 
 		$written = self::write_instagram_compatible_jpeg($file, $out_file, $src_x, $src_y, $src_w, $src_h, $dest_w, $dest_h);
@@ -5903,7 +5601,7 @@ final class PKLIAP_Plugin {
 			// ex. ValueError imagejpeg() quality sur WP/PHP récents : on passe au GD direct.
 		}
 		if (is_file($out_file)) {
-			@unlink($out_file);
+			wp_delete_file($out_file);
 		}
 
 		// 2) GD direct : qualité passée explicitement à imagejpeg(), sans passer
@@ -5930,7 +5628,7 @@ final class PKLIAP_Plugin {
 			}
 		}
 		if (is_file($out_file)) {
-			@unlink($out_file);
+			wp_delete_file($out_file);
 		}
 
 		// 3) Imagick, si présent et si GD n'a pas suffi.
@@ -5954,7 +5652,7 @@ final class PKLIAP_Plugin {
 			}
 		}
 		if (is_file($out_file)) {
-			@unlink($out_file);
+			wp_delete_file($out_file);
 		}
 		return new WP_Error('pkliap_ig_image_resize', 'Instagram: aucune conversion JPEG valide (GD/Imagick).');
 	}
@@ -6141,7 +5839,7 @@ final class PKLIAP_Plugin {
 	}
 
 	private static function settings_url(array $args = []): string {
-		$url = admin_url('admin.php?page=pk-socialsharing');
+		$url = admin_url('admin.php?page=mondary-social-publisher');
 		if ($args) {
 			$url = add_query_arg($args, $url);
 		}
@@ -6727,8 +6425,8 @@ final class PKLIAP_Plugin {
 		$register = self::linkedin_api_post_versioned('/rest/images?action=initializeUpload', $register_payload, $opt['access_token'], (string)$opt['linkedin_version']);
 		if (is_wp_error($register)) {
 			if ($temp_file !== '') {
-				@unlink($temp_file);
-				if ($upload_file !== $temp_file) { @unlink($upload_file); }
+				wp_delete_file($temp_file);
+				if ($upload_file !== $temp_file) { wp_delete_file($upload_file); }
 			}
 			return $register;
 		}
@@ -6737,8 +6435,8 @@ final class PKLIAP_Plugin {
 		$upload_url = (string)($register['body']['value']['uploadUrl'] ?? '');
 		if (!$image_urn || !$upload_url) {
 			if ($temp_file !== '') {
-				@unlink($temp_file);
-				if ($upload_file !== $temp_file) { @unlink($upload_file); }
+				wp_delete_file($temp_file);
+				if ($upload_file !== $temp_file) { wp_delete_file($upload_file); }
 			}
 			return new WP_Error('pkliap_register_upload_failed', 'Impossible de récupérer image/uploadUrl depuis initializeUpload.');
 		}
@@ -6756,8 +6454,8 @@ final class PKLIAP_Plugin {
 		]);
 
 		if ($temp_file !== '') {
-			@unlink($temp_file);
-			if ($upload_file !== $temp_file) { @unlink($upload_file); }
+			wp_delete_file($temp_file);
+			if ($upload_file !== $temp_file) { wp_delete_file($upload_file); }
 		}
 
 		if (is_wp_error($put)) {
@@ -7038,7 +6736,7 @@ final class PKLIAP_Plugin {
 			$normalized[] = $p[0] . '=' . $p[1];
 		}
 
-		$parts = parse_url($url);
+		$parts = wp_parse_url($url);
 		$scheme = isset($parts['scheme']) ? strtolower((string)$parts['scheme']) : 'https';
 		$host = isset($parts['host']) ? strtolower((string)$parts['host']) : '';
 		$path = isset($parts['path']) ? (string)$parts['path'] : '';
@@ -7075,7 +6773,7 @@ final class PKLIAP_Plugin {
 		}
 
 		$query_params = [];
-		$parts = parse_url($url);
+		$parts = wp_parse_url($url);
 		if (isset($parts['query'])) {
 			parse_str((string)$parts['query'], $query_params);
 		}
@@ -7683,7 +7381,6 @@ final class PKLIAP_Plugin {
 			'zai_glm'      => 'ZAI / GLM (GLM-4-Flash gratuit)',
 			'opencode'     => 'OpenCode ZEN (free models dispo, fallback idéal)',
 			'openai_compat'=> 'OpenAI-compat local (LM Studio, mlx_lm, llama.cpp…)',
-			'apple_native' => 'Apple FoundationModels (macOS 26+, local)',
 		];
 	}
 
@@ -7751,8 +7448,8 @@ final class PKLIAP_Plugin {
 			}
 		}
 
-		// Repli multi-provider : si le provider actif échoue ou « traduit » sans
-		// traduire, on essaie les suivants (gemini, zai, opencode, deepl, mymemory…).
+		// Retry only the provider explicitly selected by the administrator.
+		// We never send the post text to another provider automatically.
 		$translated = null;
 		$last_error = null;
 		$fallback_long = '';
@@ -7949,42 +7646,9 @@ final class PKLIAP_Plugin {
 	 * @return array<int,string>
 	 */
 	private static function translation_candidates(string $provider, array $opt, bool $strict = false): array {
-		$candidates = [];
-		$add = static function (string $p) use (&$candidates): void {
-			if ($p !== '' && $p !== 'none' && !in_array($p, $candidates, true)) {
-				$candidates[] = $p;
-			}
-		};
-		if ($strict) {
-			// Mode X : Gemini (principal puis modèle de secours), DeepL si une
-			// clé valide est fournie, puis MyMemory (sans clé, ~1 s).
-			$add($provider);
-			if (!empty($opt['translate_deepl_key'])) {
-				$add('deepl');
-			}
-			$add('mymemory');
-			return $candidates;
-		}
-		if ($provider !== 'mymemory') {
-			$add($provider);
-		}
-		if (!empty($opt['translate_gemini_key'])) {
-			$add('gemini');
-		}
-		if (!empty($opt['translate_zai_key'])) {
-			$add('zai_glm');
-		}
-		if (!empty($opt['translate_opencode_key'])) {
-			$add('opencode');
-		}
-		if (!empty($opt['translate_deepl_key'])) {
-			$add('deepl');
-		}
-		if (!empty($opt['translate_openai_compat_model'])) {
-			$add('openai_compat');
-		}
-		$add('mymemory');
-		return $candidates;
+		// Privacy: only ever contact the provider explicitly selected by the
+		// administrator. We never fall back to another third-party service.
+		return ($provider !== '' && $provider !== 'none') ? [$provider] : [];
 	}
 
 	/**
@@ -8000,7 +7664,6 @@ final class PKLIAP_Plugin {
 			case 'zai_glm':
 				return self::translate_html_via_llm($html, $source, $target, $provider, $opt);
 			case 'mymemory':
-			case 'apple_native':
 				return self::translate_html_by_segments($html, $source, $target, $provider, $opt);
 			default:
 				return $html;
@@ -8430,8 +8093,6 @@ final class PKLIAP_Plugin {
 					'model' => (string)($opt['translate_openai_compat_model'] ?? ''),
 					'format' => 'openai',
 				] + $llm_extra, $opt);
-			case 'apple_native':
-				return self::translate_via_apple_native($text, $source, $target, $opt);
 			case 'none':
 			default:
 				return $text;
@@ -8675,64 +8336,6 @@ final class PKLIAP_Plugin {
 	}
 
 	/**
-	 * Apple FoundationModels via helper local compilé (macOS 26+).
-	 * Lit le texte + langues sur stdin (JSON), renvoie la traduction sur stdout (JSON).
-	 *
-	 * @return string|WP_Error
-	 */
-	private static function translate_via_apple_native(string $text, string $source, string $target, array $opt) {
-		$binary = trim((string)($opt['translate_apple_binary'] ?? ''));
-		if ($binary === '') {
-			// Auto-detection d'un helper sibling typique.
-			$candidates = [
-				dirname(__DIR__) . '/src/tools/translator/apple-translator/apple-translator',
-				ABSPATH . '../src/tools/translator/apple-translator/apple-translator',
-			];
-			foreach ($candidates as $c) {
-				if (file_exists($c) && is_executable($c)) {
-					$binary = $c;
-					break;
-				}
-			}
-		}
-		if ($binary === '' || !file_exists($binary) || !is_executable($binary)) {
-			return new WP_Error('pkliap_tr_apple_nobinary', 'Helper Apple introuvable. Compile src/tools/translator/apple-translator/build.sh puis renseigne le chemin.');
-		}
-
-		$payload = wp_json_encode([
-			'text' => $text,
-			'source' => $source,
-			'target' => $target,
-		]);
-
-		$cmd = escapeshellarg($binary);
-		$descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-		$proc = @proc_open($cmd, $descriptors, $pipes);
-		if (!is_resource($proc)) {
-			return new WP_Error('pkliap_tr_apple_spawn', 'proc_open failed pour ' . $binary);
-		}
-		fwrite($pipes[0], $payload);
-		fclose($pipes[0]);
-		$stdout = (string)stream_get_contents($pipes[1]);
-		fclose($pipes[1]);
-		$stderr = (string)stream_get_contents($pipes[2]);
-		fclose($pipes[2]);
-		$status = proc_close($proc);
-		if ($status !== 0) {
-			return new WP_Error('pkliap_tr_apple_exit', 'Helper exit=' . $status . ' : ' . trim($stderr));
-		}
-		$json = json_decode($stdout, true);
-		if (!is_array($json) || !isset($json['text'])) {
-			return new WP_Error('pkliap_tr_apple_parse', 'Helper stdout invalide : ' . substr($stdout, 0, 240));
-		}
-		$translated = trim((string)$json['text']);
-		if ($translated === '') {
-			return new WP_Error('pkliap_tr_apple_empty', 'Helper : traduction vide.');
-		}
-		return $translated;
-	}
-
-	/**
 	 * Test de traduction (depuis le bouton "Tester" du Dashboard).
 	 * Traduit un échantillon fixe FR→EN et renvoie un statut + extrait.
 	 *
@@ -8751,6 +8354,13 @@ final class PKLIAP_Plugin {
 			return ['ok' => false, 'provider' => $provider, 'message' => $res->get_error_message(), 'input' => $sample, 'output' => ''];
 		}
 		return ['ok' => true, 'provider' => $provider, 'message' => 'Traduction réussie (' . $source . '→' . $target . ').', 'input' => $sample, 'output' => (string)$res];
+	}
+}
+
+if (defined('PKLIAP_ENABLE_SYNC_ROUTES') && PKLIAP_ENABLE_SYNC_ROUTES) {
+	$pkliap_dev_sync = __DIR__ . '/dev/sync.php';
+	if (is_readable($pkliap_dev_sync)) {
+		require_once $pkliap_dev_sync;
 	}
 }
 

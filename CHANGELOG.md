@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.14] - 2026-12-09
+
+### Changed
+- Plugin social : renommage public en Mondary Social Publisher, retrait du
+  fournisseur Apple non distribuable et du fallback de traduction implicite ;
+  les assets admin sont désormais chargés depuis des fichiers dédiés.
+
 ## [2026.12.13] - 2026-12-08
 
 ### Changed
