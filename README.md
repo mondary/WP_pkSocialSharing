@@ -4,7 +4,7 @@
 
 [🇫🇷 FR](README.md) · [🇬🇧 EN](README_en.md)
 
-Version **2026.12.15** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.16** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
 
 ✨ Plugin WordPress pour publier automatiquement ou manuellement les articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
 
@@ -23,6 +23,7 @@ Version **2026.12.15** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouar
 - Runner navigateur X : queue REST + token + plafond quotidien, automatisable via un cron `launchd` sur ta machine (zéro crédit API, fingerprint humain). Publie via **ego-browser (EgoLite)** dans un espace de navigation isolé qui hérite de ta session X, sans perturber ton navigateur principal. Voir [`src/tools/runner/`](src/tools/runner/README.md).
 - Runner navigateur Medium : importe l'URL de l'article via `medium.com/p/import`, sans dépendre de l'API Medium retirée. Mode daemon qui poll la queue toutes les 30 secondes — un clic sur **Publier maintenant** dans WordPress déclenche l'import et la publication Medium sans rien relancer. Réutilise ego-browser et la queue REST du plugin. Le runner importe une page traduite (titre + corps HTML) dans la langue choisie, anglais par défaut, avec cache par article. Voir [`src/tools/runner/`](src/tools/runner/README.md).
 - Contrôleur macOS dans la menubar : clic gauche 🟢/🔴 pour activer ou arrêter tous les runners, clic droit pour les logs.
+- Bot e-mail séparé pour programmer les punchlines reçues par mail : voir [`src/tools/punchline-bot/`](src/tools/punchline-bot/README.md).
 
 ## 🧠 Utilisation
 

@@ -1,0 +1,22 @@
+# PK Punchline — configuration non secrète
+# Le mot de passe de la boîte vit dans ~/.config/mailbot-punchline/bot.local.conf
+# (lien vers ~/PKsecrets/mailbot-punchline.conf, chmod 600).
+
+ALLOWED_SENDERS=clement.mondary@gmail.com
+BOT_ADDRESS=punchline@pouark.com
+
+IMAP_HOST=vivaldi.o2switch.net
+IMAP_PORT=993
+IMAP_USER=punchline@pouark.com
+IMAP_PROCESSED_FOLDER=INBOX.Publies
+
+SMTP_HOST=vivaldi.o2switch.net
+SMTP_PORT=465
+SMTP_USER=punchline@pouark.com
+
+WP_URL=https://mondary.design
+WP_CREDENTIALS=/home/clm/PKwp/secrets/wp-credentials
+
+POLL_INTERVAL=60
+MAX_ATTEMPTS=3
+MAX_IMAGE_MB=10

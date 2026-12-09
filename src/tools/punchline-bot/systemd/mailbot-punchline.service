@@ -1,0 +1,16 @@
+[Unit]
+Description=Mailbot PK Punchline - programmation des punchlines recues par mail
+Documentation=file:///home/clm/PKbots/punchline/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /home/clm/PKbots/punchline/punchline_bot.py --loop
+WorkingDirectory=/home/clm/PKbots/punchline
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=default.target

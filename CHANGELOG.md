@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.16] - 2026-12-09
+
+### Added
+- Outil mailbot PK Punchline : réception IMAP des messages autorisés,
+  programmation via l’API du plugin, gestion d’image jointe et réponse SMTP.
+
 ## [2026.12.15] - 2026-12-09
 
 ### Added

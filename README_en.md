@@ -4,7 +4,7 @@
 
 [🇬🇧 EN](README_en.md) · [🇫🇷 FR](README.md)
 
-Version **2026.12.15** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.16** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
 
 ✨ WordPress plugin to automatically or manually share posts to LinkedIn, X, Facebook, Instagram, Threads, and Medium.
 
@@ -23,6 +23,7 @@ Version **2026.12.15** · [Support the project on Ko-fi](https://ko-fi.com/pouar
 - X browser runner: token-authenticated REST queue + daily cap, automatable via a local `launchd` cron on your machine (zero API credits, human fingerprint). Posts through **ego-browser (EgoLite)** in an isolated task space that inherits your X session, without disrupting your main browser. See [`src/tools/runner/`](src/tools/runner/README.md).
 - Medium browser runner: imports the article URL via `medium.com/p/import`, without relying on the retired Medium API. Daemon mode polls the queue every 30 seconds — clicking **Publish now** in WordPress triggers the Medium import and publication without restarting anything. Reuses ego-browser and the plugin's REST queue. The runner imports a translated page (title + HTML body) in the selected language, English by default, with per-article caching. See [`src/tools/runner/`](src/tools/runner/README.md).
 - macOS menu bar controller: left-click 🟢/🔴 to enable or stop all runners, right-click for logs.
+- Separate email bot for scheduling punchlines received by email: see [`src/tools/punchline-bot/`](src/tools/punchline-bot/README.md).
 
 ## 🧠 Usage
 
