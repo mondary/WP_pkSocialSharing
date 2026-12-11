@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026.12.18] - 2026-12-11
+
+### Fixed
+- Runner Medium : respect de la limite réelle de Medium (5 stories par 24 h
+  sur ce compte) via une limite locale configurable (`daily_limit`, défaut 5),
+  au lieu du plafond serveur de 25. Un brouillon dont la publication n’est pas
+  confirmée n’est plus marqué comme partagé : il est conservé sur Medium et
+  retiré de la queue pour éviter un doublon.
+
 ## [2026.12.17] - 2026-12-11
 
 ### Fixed

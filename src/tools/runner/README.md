@@ -236,6 +236,7 @@ Logs : `tail -f /var/log/pk-x-runner.log`
 | `confirmation post absente` | Le tweet a peut-être été publié mais le signal n'est pas détecté. Vérifie ton compte X manuellement ; le claim est libéré donc le post ne sera pas retenté (anti-doublon). |
 | `403` sur `/next` | Runner désactivé dans WP, ou `runner_token` erroné. |
 | `URL non insérée dans le champ Medium` | Modale de consentement Medium (Ketch) ou changement de sélecteur. Le runner refuse la modale, cible `div[role="textbox"].js-importUrl` et retente la saisie. Vérifier la session Medium si l’erreur persiste. |
+| `maximum number of stories allowed in the past 24 hours` | Medium limite le nombre de stories publiées par 24 h (5 en pratique sur ce compte). Le runner s’arrête à `daily_limit` (défaut 5) et ne marque pas un brouillon bloqué comme publié. |
 | `daily_cap` | Plafond quotidien atteint — revient demain, ou monte-le dans WP. |
 
 ## Sécurité

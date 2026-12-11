@@ -199,33 +199,44 @@ try {
 
 		let mediumPostUrl = ''
 		if (${opts.autopublish}) {
-			await wait(2)
-			const publishClicked = await js(String.raw\`(() => {
-				const btn = [...document.querySelectorAll('button, [role="button"]')].find((el) => {
-					const t = (el.textContent || '').trim()
-					return /^publish$/i.test(t) || /^publier$/i.test(t)
-				})
-				if (!btn) return false
-				btn.click()
-				return true
-			})()\`)
+			// L'éditeur peut mettre plusieurs secondes à afficher Publish.
+			let publishClicked = false
+			const publishDeadline = Date.now() + 15000
+			while (Date.now() < publishDeadline && !publishClicked) {
+				publishClicked = await js(String.raw\`(() => {
+					const btn = [...document.querySelectorAll('button, [role="button"]')].find((el) => {
+						const t = (el.textContent || '').trim()
+						return /^publish$/i.test(t) || /^publier$/i.test(t)
+					})
+					if (!btn) return false
+					btn.click()
+					return true
+				})()\`)
+				if (!publishClicked) await wait(1)
+			}
 			if (!publishClicked) {
 				// brouillon laissé sur Medium
 			} else {
-				await wait(5)
-			const confirmed = await js(String.raw\`(() => {
-				// UI 08/2026: apres Publish, page /submission avec Submit (42px), Publish (69px), Schedule.
-				const matches = [...document.querySelectorAll('button, [role="button"]')].filter((el) => {
-					const t = (el.textContent || '').trim()
-					if (!/^(publish|publish now|publier|submit)$/i.test(t)) return false
-					const style = window.getComputedStyle(el)
-					if (style.display === 'none' || style.visibility === 'hidden') return false
-					return el.getBoundingClientRect().width > 0
-				})
-				if (matches.length === 0) return false
-				matches.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0].click()
-				return true
-			})()\`)
+				// La page /submission peut mettre plusieurs secondes à rendre
+				// son bouton final ; attendre sa présence au lieu d'un délai fixe.
+				let confirmed = false
+				const confirmDeadline = Date.now() + 25000
+				while (Date.now() < confirmDeadline && !confirmed) {
+					confirmed = await js(String.raw\`(() => {
+						// UI 08/2026: apres Publish, page /submission avec Submit (42px), Publish (69px), Schedule.
+						const matches = [...document.querySelectorAll('button, [role="button"]')].filter((el) => {
+							const t = (el.textContent || '').trim()
+							if (!/^(publish|publish now|publier|submit)$/i.test(t)) return false
+							const style = window.getComputedStyle(el)
+							if (style.display === 'none' || style.visibility === 'hidden') return false
+							return el.getBoundingClientRect().width > 0
+						})
+						if (matches.length === 0) return false
+						matches.sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0].click()
+						return true
+					})()\`)
+					if (!confirmed) await wait(1)
+				}
 				if (!confirmed) {
 					// brouillon laissé sur Medium
 				} else {
@@ -281,15 +292,27 @@ async function processNext(config, next) {
 		return false;
 	}
 
+	// Une URL /submission, /edit ou /new signifie que Medium a créé le
+	// brouillon mais n'a pas confirmé la publication (limite 24 h, clic
+	// manqué). Ne jamais le marquer comme partagé : on retire l'article de la
+	// queue pour éviter un doublon, le brouillon reste disponible sur Medium.
+	const publishedUrl = String(result.medium_post_url || '').trim();
+	if (!publishedUrl || /\/(edit|submission|new)\b/i.test(publishedUrl)) {
+		log(`POST #${postId}: publication Medium non confirmée — brouillon conservé (${result.editor_url || publishedUrl || '?'}), retiré de la queue.`);
+		await wpCall(config, 'POST', 'medium-browser/skip', { post_id: postId }).catch(() => {});
+		clearFails(postId);
+		return false;
+	}
+
 	log(`POST #${postId}: import OK, éditeur ouvert — ${result.editor_url || '?'}`);
-	const done = await wpCall(config, 'POST', 'medium-browser/done', { post_id: postId, medium_post_url: result.medium_post_url || '' });
+	const done = await wpCall(config, 'POST', 'medium-browser/done', { post_id: postId, medium_post_url: publishedUrl });
 	if (!done.ok) {
 		log(`POST #${postId} ERREUR /done HTTP ${done.status} — importé mais non marqué, vérifie WP.`);
 		clearFails(postId);
 		return false;
 	}
 	clearFails(postId);
-	log(`POST #${postId}: import Medium marqué comme traité${result.medium_post_url ? ' et publié' : ' (brouillon)'}.`);
+	log(`POST #${postId}: import Medium marqué comme traité et publié.`);
 	return true;
 }
 
@@ -307,19 +330,38 @@ async function daemon() {
 	for (const key of ['wp_url', 'runner_token']) {
 		if (!config[key]) throw new Error(`Champ "${key}" manquant dans ${CONFIG_PATH}`);
 	}
+	// Medium limite le nombre de stories publiées par 24 h (5 en pratique sur
+	// ce compte), bien en dessous du plafond serveur de 25. On s'arrête avant
+	// d'atteindre la limite pour ne pas laisser de brouillons bloqués.
+	const localDailyLimit = Math.max(1, Number(config.daily_limit || 5));
+	let lastLimitCheck = 0;
+	let limitReached = false;
 
 	if (fs.existsSync(KILL_SWITCH)) {
 		log(`KILL SWITCH actif (${KILL_SWITCH}) — arrêt.`);
 		return;
 	}
 
-	log(`Démarrage daemon (poll ${POLL_INTERVAL_MS / 1000}s, wp=${config.wp_url}, moteur ego-browser)`);
+	log(`Démarrage daemon (poll ${POLL_INTERVAL_MS / 1000}s, wp=${config.wp_url}, moteur ego-browser, limite locale ${localDailyLimit}/jour)`);
 	while (!stopping) {
 		if (fs.existsSync(KILL_SWITCH)) {
 			log(`KILL SWITCH actif (${KILL_SWITCH}) — arrêt daemon.`);
 			break;
 		}
 		try {
+			if (Date.now() - lastLimitCheck > 5 * 60 * 1000) {
+				const status = await wpCall(config, 'GET', 'medium-browser/status');
+				if (status.ok) {
+					const sharedToday = Number(status.data?.shared_today || 0);
+					limitReached = sharedToday >= localDailyLimit;
+					lastLimitCheck = Date.now();
+					if (limitReached) log(`RIEN (daily_limit local ${sharedToday}/${localDailyLimit})`);
+				}
+			}
+			if (limitReached) {
+				await sleep(5 * 60 * 1000);
+				continue;
+			}
 			const response = await wpCall(config, 'GET', 'medium-browser/next');
 			if (!response.ok) throw new Error(`/next HTTP ${response.status}: ${JSON.stringify(response.data)}`);
 			if (response.data.empty) {
@@ -328,6 +370,7 @@ async function daemon() {
 				continue;
 			}
 			const processed = await processNext(config, response.data);
+			lastLimitCheck = 0;
 			if (!processed) await sleep(ERROR_BACKOFF_MS);
 			// dès qu'un post est traité, on reboucle tout de suite au cas où la queue contient plusieurs posts
 			continue;
