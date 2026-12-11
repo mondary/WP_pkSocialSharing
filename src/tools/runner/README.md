@@ -295,7 +295,6 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.pk.post-stats.plist
 Logs : `~/.local/log/pk-post-stats.log` et `/tmp/pk-post-stats.out.log`.
 
 ## Suivi des audiences
-
 Trois scripts relèvent les compteurs via ego-browser, en lecture seule et dans
 des espaces isolés :
 
@@ -379,6 +378,22 @@ Comportement :
 - en cas d'erreur, l'onglet en échec est fermé et l'article reste réservé 15 min avant une nouvelle tentative ;
 - `autopublish: true` par défaut — clique Importer **puis** Publish dans la modal Medium. Mettre `false` pour ne créer que le brouillon ;
 - décocher « Le runner clique automatiquement sur Importer » dans l'admin pour garder une validation humaine finale.
+
+### Brouillons bloqués par la limite Medium
+
+Medium limite les publications à **5 stories par 24 h** sur ce compte. Quand un
+import a créé un brouillon sans confirmation, `medium-publish-drafts.js` publie
+les brouillons listés dans `~/.local/run/medium-drafts-pending.json`, dans la
+limite du jour, puis met à jour WordPress (`/medium-browser/done`) et retire
+chaque brouillon réussi de la file locale.
+
+```bash
+node src/tools/runner/medium-publish-drafts.js --dry-run
+node src/tools/runner/medium-publish-drafts.js
+```
+
+Le script s'arrête dès que Medium renvoie la limite des 24 h et conserve les
+brouillons restants pour le lendemain.
 
 Endpoints Medium, tous protégés par `X-PK-Runner-Token` :
 

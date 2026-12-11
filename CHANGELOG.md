@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.19] - 2026-12-11
+
+### Added
+- Runner Medium : outil `medium-publish-drafts.js` pour publier les brouillons
+  Medium en attente dans la limite quotidienne, mettre à jour le statut
+  WordPress et conserver la file locale des brouillons restants.
+
 ## [2026.12.18] - 2026-12-11
 
 ### Fixed
