@@ -4,7 +4,7 @@
 
 [🇬🇧 EN](README_en.md) · [🇫🇷 FR](README.md)
 
-Version **2026.12.16** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.17** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
 
 ✨ WordPress plugin to automatically or manually share posts to LinkedIn, X, Facebook, Instagram, Threads, and Medium.
 

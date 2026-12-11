@@ -108,23 +108,60 @@ async function warmCache(link) {
 // puis Publish si autopublish. Retourne { ok, manual?, medium_post_url?, error? }.
 function mediumScript(next, opts) {
 	const importUrl = next.import_link || next.link;
+	// Un espace EGO ne peut pas être réutilisé s'il a été rendu à l'utilisateur
+	// (mode manuel, tâche terminée). Un nom unique par exécution évite ce blocage ;
+	// la session Medium est héritée du navigateur principal, pas de l'espace.
+	const taskSpaceName = `${TASK_SPACE}-${Date.now()}`;
 	return `
-const task = await useOrCreateTaskSpace('${TASK_SPACE}')
+const task = await useOrCreateTaskSpace(${JSON.stringify(taskSpaceName)})
 try {
 	await openOrReuseTab(${JSON.stringify(next.import_url)}, { wait: true, timeout: 60 })
 	await wait(2)
-	const tb = 'div[role="textbox"]'
-	await waitForElement(tb, { timeout: 15 })
+	// Medium affiche depuis début décembre une modale de consentement (Ketch)
+	// qui recouvre le champ d'import et intercepte clic et saisie.
+	const consent = await js(String.raw\`(() => {
+		const buttons = [...document.querySelectorAll('button, [role="button"]')]
+		const reject = buttons.find((el) => /^(reject all|tout refuser)$/i.test((el.textContent || '').trim()))
+		if (reject) { reject.click(); return 'reject' }
+		const accept = buttons.find((el) => /^(accept all|tout accepter)$/i.test((el.textContent || '').trim()))
+		if (accept) { accept.click(); return 'accept' }
+		const close = document.querySelector('button[aria-label="close modal"]')
+		if (close) { close.click(); return 'close' }
+		return ''
+	})()\`)
+	if (consent) await wait(1.5)
+
+	let tb = 'div[role="textbox"].js-importUrl'
+	try {
+		await waitForElement(tb, { timeout: 15 })
+	} catch (_) {
+		tb = 'div[role="textbox"]'
+		await waitForElement(tb, { timeout: 5 })
+	}
 	await click(tb, { label: 'champ import medium' })
 	await js(String.raw\`(() => {
 		document.execCommand('selectAll')
 		document.execCommand('delete')
 	})()\`)
 	await typeText(${JSON.stringify(importUrl)})
-	const typed = await js(String.raw\`(() => {
-		const el = document.querySelector('div[role="textbox"]')
+	let typed = await js(String.raw\`(() => {
+		const el = document.querySelector('div[role="textbox"].js-importUrl') || document.querySelector('div[role="textbox"]')
 		return !!(el && (el.textContent || '').includes(${JSON.stringify(importUrl)}))
 	})()\`)
+	if (!typed) {
+		// Deuxième tentative : le champ peut perdre le focus après la fermeture
+		// de la modale ou un re-rendu de l'éditeur.
+		await click(tb, { label: 'champ import medium' })
+		await js(String.raw\`(() => {
+			document.execCommand('selectAll')
+			document.execCommand('delete')
+		})()\`)
+		await typeText(${JSON.stringify(importUrl)})
+		typed = await js(String.raw\`(() => {
+			const el = document.querySelector('div[role="textbox"].js-importUrl') || document.querySelector('div[role="textbox"]')
+			return !!(el && (el.textContent || '').includes(${JSON.stringify(importUrl)}))
+		})()\`)
+	}
 	if (!typed) throw new Error('URL non insérée dans le champ Medium')
 
 	if (!${opts.autoclick}) {
@@ -304,7 +341,11 @@ async function daemon() {
 	log('Daemon arrêté.');
 }
 
-daemon().catch((err) => {
-	log(`FATAL: ${err.message}`);
-	process.exit(1);
-});
+if (require.main === module) {
+	daemon().catch((err) => {
+		log(`FATAL: ${err.message}`);
+		process.exit(1);
+	});
+}
+
+module.exports = { mediumScript, daemon };

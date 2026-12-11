@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026.12.17] - 2026-12-11
+
+### Fixed
+- Runner Medium : la modale de consentement (Ketch) qui recouvrait le champ
+  d’import est refusée automatiquement, le champ est ciblé par son sélecteur
+  dédié et la saisie est retentée une fois. Chaque exécution utilise aussi un
+  espace EGO unique pour ne plus rester bloquée sur un espace rendu à
+  l’utilisateur.
+
 ## [2026.12.16] - 2026-12-09
 
 ### Added

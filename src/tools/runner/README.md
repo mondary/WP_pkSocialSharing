@@ -235,6 +235,7 @@ Logs : `tail -f /var/log/pk-x-runner.log`
 | `bouton tweet introuvable` | X a changé son DOM, ou tu n'es pas connecté (session X expirée). Reconnecte-toi à x.com dans ton navigateur principal. |
 | `confirmation post absente` | Le tweet a peut-être été publié mais le signal n'est pas détecté. Vérifie ton compte X manuellement ; le claim est libéré donc le post ne sera pas retenté (anti-doublon). |
 | `403` sur `/next` | Runner désactivé dans WP, ou `runner_token` erroné. |
+| `URL non insérée dans le champ Medium` | Modale de consentement Medium (Ketch) ou changement de sélecteur. Le runner refuse la modale, cible `div[role="textbox"].js-importUrl` et retente la saisie. Vérifier la session Medium si l’erreur persiste. |
 | `daily_cap` | Plafond quotidien atteint — revient demain, ou monte-le dans WP. |
 
 ## Sécurité
