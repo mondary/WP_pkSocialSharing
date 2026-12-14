@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026.12.20] - 2026-12-14
+
+### Fixed
+- Runner Medium : un brouillon dont la publication n’est pas confirmée est
+  ajouté automatiquement à la file `medium-drafts-pending.json`, puis retiré de
+  la queue. Le publieur pourra le reprendre plus tard sans réimport ni doublon.
+
 ## [2026.12.19] - 2026-12-11
 
 ### Added

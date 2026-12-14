@@ -7,6 +7,7 @@ const { runEgo } = require('./ego-engine');
 
 const CONFIG_PATH = process.env.PK_MEDIUM_RUNNER_CONF || path.join(process.env.HOME || '/root', '.config', 'pk-medium-runner.json');
 const LOG_PATH = process.env.PK_MEDIUM_RUNNER_LOG || path.join(process.env.HOME || '/root', '.local', 'log', 'pk-medium-runner.log');
+const DRAFTS_STATE = process.env.PK_MEDIUM_DRAFTS_STATE || path.join(process.env.HOME || '/root', '.local', 'run', 'medium-drafts-pending.json');
 const KILL_SWITCH = path.join(process.env.HOME || '/root', '.config', 'pk-runners.disabled');
 const NAMESPACE = 'pksocialsharing/v1';
 const POLL_INTERVAL_MS = 30000;
@@ -18,6 +19,20 @@ function log(message) {
 	fs.mkdirSync(path.dirname(LOG_PATH), { recursive: true });
 	fs.appendFileSync(LOG_PATH, `${line}\n`);
 	console.log(line);
+}
+
+// Un brouillon dont Medium n'a pas confirmé la publication est conservé ici :
+// le publieur `medium-publish-drafts.js` le reprendra quand la limite 24 h le
+// permettra, sans réimport ni doublon.
+function addPendingDraft(postId, draftId, title) {
+	if (!draftId) return;
+	let items = [];
+	try { items = JSON.parse(fs.readFileSync(DRAFTS_STATE, 'utf8')); } catch (_) {}
+	if (!Array.isArray(items)) items = [];
+	if (items.some((entry) => String(entry.medium_draft_id) === String(draftId))) return;
+	items.push({ wp_post_id: postId, medium_draft_id: draftId, title: title || '' });
+	fs.mkdirSync(path.dirname(DRAFTS_STATE), { recursive: true });
+	fs.writeFileSync(DRAFTS_STATE, `${JSON.stringify(items, null, 2)}\n`);
 }
 
 function loadConfig() {
@@ -298,6 +313,8 @@ async function processNext(config, next) {
 	// queue pour éviter un doublon, le brouillon reste disponible sur Medium.
 	const publishedUrl = String(result.medium_post_url || '').trim();
 	if (!publishedUrl || /\/(edit|submission|new)\b/i.test(publishedUrl)) {
+		const draftMatch = String(result.editor_url || '').match(/\/p\/([a-f0-9]+)/i);
+		if (draftMatch) addPendingDraft(postId, draftMatch[1], next.title || '');
 		log(`POST #${postId}: publication Medium non confirmée — brouillon conservé (${result.editor_url || publishedUrl || '?'}), retiré de la queue.`);
 		await wpCall(config, 'POST', 'medium-browser/skip', { post_id: postId }).catch(() => {});
 		clearFails(postId);
