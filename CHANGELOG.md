@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.22] - 2026-12-14
+
+### Fixed
+- Mu-plugin `pk-token-alerts` : une erreur X « compte non connecté » déclenche
+  aussi l’alerte e-mail, et la route `/status` expose la version déployée.
+
 ## [2026.12.21] - 2026-12-14
 
 ### Added

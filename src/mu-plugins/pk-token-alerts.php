@@ -2,7 +2,7 @@
 /**
  * Plugin Name: PK Social Token Alerts
  * Description: Envoie un e-mail dédié quand un token de partage social expire ou est refusé.
- * Version: 2026.12.21
+ * Version: 2026.12.22
  * Author: cmondary
  */
 
@@ -71,7 +71,12 @@ function pk_social_token_error(string $network, string $message): bool {
 		return strpos($m, 'token') !== false || strpos($m, '401') !== false || strpos($m, 'refresh') !== false;
 	}
 	if ($network === 'x') {
-		return strpos($m, '401') !== false || strpos($m, '403') !== false || strpos($m, 'token') !== false;
+		return strpos($m, '401') !== false
+			|| strpos($m, '403') !== false
+			|| strpos($m, 'token') !== false
+			|| strpos($m, 'oauth') !== false
+			|| strpos($m, 'non connecté') !== false
+			|| strpos($m, 'non connecte') !== false;
 	}
 	if (in_array($network, ['facebook', 'instagram', 'threads'], true)) {
 		return strpos($m, 'expir') !== false || strpos($m, '401') !== false || strpos($m, '403') !== false || strpos($m, 'token') !== false;
@@ -201,6 +206,7 @@ add_action('rest_api_init', function () {
 		},
 		'callback' => static function () {
 			return new WP_REST_Response([
+				'version' => '2026.12.22',
 				'email' => pk_social_token_alert_email(),
 				'smtp' => pk_social_smtp_password() !== '',
 				'last' => get_option('pk_social_last_token_alert', []),
