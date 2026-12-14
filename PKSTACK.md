@@ -9,3 +9,4 @@
 | `wordpress-plugin-workflow` | Reorganized the Punchline Sharing editor and validated plugin PHP. |
 | `app-presence-sync` | Reviewed; this is an internal WordPress admin UI, so no public landing or hub update applies. |
 | `pkwp-social-sharing` | Audited Medium/LinkedIn/X share status and repaired the Medium browser runner after the consent modal blocked imports. |
+| `pkwp-social-token-reconnect` | Added the token failure email alert (mu-plugin + o2switch SMTP) and documented EGO reconnection for LinkedIn/X/Meta/Threads. |

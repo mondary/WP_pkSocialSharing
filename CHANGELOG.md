@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026.12.21] - 2026-12-14
+
+### Added
+- Mu-plugin `pk-token-alerts` : alerte e-mail dédiée lorsqu’un token social
+  expire ou est refusé, avec SMTP o2switch, throttle de 12 h par réseau et
+  routes administrateur `/test`, `/config` et `/status`.
+- Skill `pkwp-social-token-reconnect` : détection, alerte et reconnexion
+  LinkedIn/X/Meta/Threads via EGO sur demande explicite.
+
+### Fixed
+- LinkedIn : reprise des 10 partages manquants après reconnexion du compte.
+
 ## [2026.12.20] - 2026-12-14
 
 ### Fixed
