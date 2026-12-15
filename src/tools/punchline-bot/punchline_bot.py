@@ -74,6 +74,10 @@ RE_MODIFICATION = re.compile(
     r"\b(?:modification|modifier|modifie|mettre?\s+[aà]\s+jour|update|edit)\b",
     re.I,
 )
+RE_MODIFICATION_CMD = re.compile(
+    r"^\s*(?:(?:peux[- ]tu|merci\s+de|il\s+faut)\s+)?(?:modification|modifier|modifie|mettre?\s+[aà]\s+jour|update|edit)\b",
+    re.I | re.M,
+)
 RE_TARGET_ID = re.compile(
     r"\bID(?:\s+(?:de\s+(?:la\s+)?)?(?:punchline|post))?\s*[:#=]?\s*(\d{1,12})\b",
     re.I,
@@ -342,16 +346,33 @@ def extract_image(msg, conf):
     return {"path": str(path), "name": filename, "type": chosen["type"]}, ""
 
 
-def detect_modification_target(text):
-    """Retourne l'ID de la punchline à modifier si le mail est une demande de modification."""
+def modification_preamble(text):
+    """Premier bloc d'instruction avant les labels FR/EN ou une ligne vide."""
     preamble_lines = []
     for line in text.splitlines():
         if RE_DIRECTIVE.match(line):
             break
+        if not line.strip():
+            if preamble_lines:
+                break
+            continue
         preamble_lines.append(line)
-    preamble = "\n".join(preamble_lines)
-    if not RE_MODIFICATION.search(preamble):
+    return "\n".join(preamble_lines)
+
+
+def is_modification_request(text):
+    """Vrai si le préambule demande explicitement une modification."""
+    preamble = modification_preamble(text)
+    if not RE_MODIFICATION_CMD.search(preamble):
+        return False
+    return bool(re.search(r"\b(?:punchline|post|ID)\b", preamble, re.I))
+
+
+def detect_modification_target(text):
+    """Retourne l'ID de la punchline à modifier si le mail est une demande de modification."""
+    if not is_modification_request(text):
         return 0
+    preamble = modification_preamble(text)
     match = RE_TARGET_ID.search(preamble) or RE_TARGET_REF.search(preamble)
     if match:
         target = int(match.group(1))
@@ -403,7 +424,8 @@ def parse_mail(raw, conf):
                 image_url = url
                 break
 
-    target_id = detect_modification_target(body)
+    mod_requested = is_modification_request(body)
+    target_id = detect_modification_target(body) if mod_requested else 0
     directives = parse_directives(body)
     if directives:
         fr = directives.get("fr", "").strip()
@@ -423,7 +445,7 @@ def parse_mail(raw, conf):
         "from": from_addr,
         "subject": subject or "(sans objet)",
         "message_id": message_id,
-        "action": "update" if target_id > 0 else "create",
+        "action": "update" if mod_requested else "create",
         "target_id": target_id,
         "text_fr": fr,
         "text_en": en,
@@ -700,6 +722,16 @@ def process_job(conf, path, dry_run=False):
     if next_try > time.time():
         return False
 
+    action = job.get("action") or "create"
+    target_id = int(job.get("target_id", 0) or 0)
+    if action == "update" and target_id <= 0:
+        error = "Modification demandée mais aucun ID de punchline cible n’a été trouvé dans le mail. Indique « ID <numéro> » pour modifier une punchline existante ; aucune nouvelle punchline n’a été créée."
+        job["last_error"] = error
+        send_reply(conf, job, {}, error)
+        shutil_move(path, FAILED)
+        log(f"FAILED {path}: {error}")
+        return False
+
     if not job.get("text_fr"):
         error = "Aucune punchline détectée dans le mail."
         job["last_error"] = error
@@ -729,11 +761,7 @@ def process_job(conf, path, dry_run=False):
             Path(path).write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
             log(f"IMAGE {path} -> média #{image_id}")
 
-        action = job.get("action") or "create"
-        target_id = int(job.get("target_id", 0) or 0)
         if action == "update":
-            if target_id <= 0:
-                raise RuntimeError("Modification demandée sans ID de punchline cible.")
             payload = {
                 "id": target_id,
                 "text_fr": job.get("text_fr", ""),

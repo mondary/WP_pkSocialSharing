@@ -134,6 +134,10 @@ EN sont remplacés, la date, l’heure et l’image existantes sont conservées 
 nouvelle image jointe remplace l’ancienne). La réponse mail indique
 « Punchline modifiée ✅ ». Une punchline déjà publiée ne peut plus être modifiée.
 
+Garde-fou : si le mail demande une modification (`MODIFICATION` / `UPDATE` /
+`MODIFIER`…) sans fournir d’`ID` de punchline cible, le bot refuse le mail et
+répond avec une erreur explicite — il ne crée jamais de nouvelle punchline.
+
 ### Créer une punchline
 
 Corps simple — la punchline française :

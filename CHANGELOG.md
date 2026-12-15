@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026.12.27] - 2026-12-15
+
+### Fixed
+- Mailbot PK Punchline : un mail de modification sans `ID` de punchline cible est désormais refusé avec une réponse explicite, au lieu de créer une nouvelle punchline.
+
+### Changed
+- Orchestration éditoriale : mise à jour de la punchline `#50576` (Toolpocalypse) via la route REST `/update` (sans passage par le mail) avec les corrections de ton « codage agentique » / « applications utilitaires » et le hashtag `#AgenticCoding`.
+
 ## [2026.12.26] - 2026-12-15
 
 ### Fixed
