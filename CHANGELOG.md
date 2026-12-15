@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.24] - 2026-12-15
+
+### Added
+- PK Punchline Sharing : route REST `POST /update` pour modifier les textes FR/EN d’une punchline programmée existante en conservant sa date, son heure et son image.
+- Mailbot PK Punchline : les mails de modification contenant `MODIFICATION … ID <n>` mettent à jour la punchline existante via `/update` au lieu de créer une nouvelle punchline sans image ; la réponse confirme « Punchline modifiée ».
+
 ## [2026.12.23] - 2026-12-15
 
 ### Added

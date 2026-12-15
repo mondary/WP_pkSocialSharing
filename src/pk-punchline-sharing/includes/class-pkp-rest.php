@@ -22,6 +22,11 @@ final class PKP_REST {
 			'permission_callback' => [__CLASS__, 'can_manage'],
 			'callback' => [__CLASS__, 'ingest'],
 		]);
+		register_rest_route(self::NS, '/update', [
+			'methods' => 'POST',
+			'permission_callback' => [__CLASS__, 'can_manage'],
+			'callback' => [__CLASS__, 'update'],
+		]);
 		register_rest_route(self::NS, '/calendar', [
 			'methods' => 'GET',
 			'permission_callback' => [__CLASS__, 'can_manage'],
@@ -195,6 +200,106 @@ final class PKP_REST {
 			'edit_url' => self::edit_url($id),
 			'calendar_url' => admin_url('admin.php?page=pk-punchline'),
 		], !empty($res['existing']) ? 200 : 201);
+	}
+
+	/**
+	 * Modifie les textes FR/EN d'une punchline existante sans toucher à sa date,
+	 * son heure ni son image (sauf si une nouvelle date/heure ou image est fournie).
+	 */
+	public static function update(WP_REST_Request $request): WP_REST_Response {
+		$params = $request->get_json_params();
+		if (!is_array($params)) {
+			$params = $request->get_params();
+		}
+		$id = (int) ($params['id'] ?? $params['target_id'] ?? 0);
+		$post = $id > 0 ? get_post($id) : null;
+		if (!$post || $post->post_type !== PKP_CPT::TYPE || $post->post_status === 'trash') {
+			return new WP_REST_Response(['ok' => false, 'error' => 'Punchline introuvable.'], 404);
+		}
+		if ($post->post_status === 'publish') {
+			return new WP_REST_Response(['ok' => false, 'error' => 'Cette punchline est déjà publiée : impossible de la modifier.'], 409);
+		}
+		$text_fr = trim(sanitize_textarea_field(wp_unslash((string) ($params['text_fr'] ?? ''))));
+		if ($text_fr === '') {
+			return new WP_REST_Response(['ok' => false, 'error' => 'text_fr est obligatoire.'], 400);
+		}
+		if (function_exists('mb_strlen') && mb_strlen($text_fr) > 3000) {
+			return new WP_REST_Response(['ok' => false, 'error' => 'Punchline FR trop longue (3000 caractères max).'], 400);
+		}
+		$text_en = null;
+		if (array_key_exists('text_en', $params)) {
+			$text_en = trim(sanitize_textarea_field(wp_unslash((string) $params['text_en'])));
+			if ($text_en !== '' && function_exists('mb_strlen') && mb_strlen($text_en) > 10000) {
+				return new WP_REST_Response(['ok' => false, 'error' => 'Version EN trop longue (10 000 caractères max).'], 400);
+			}
+		}
+		$image_id = (int) ($params['image_id'] ?? 0);
+		$image_url = trim((string) ($params['image_url'] ?? ''));
+		if ($image_id <= 0 && $image_url !== '') {
+			$sideload = self::sideload_image($image_url, $text_fr);
+			if (is_wp_error($sideload)) {
+				return new WP_REST_Response(['ok' => false, 'error' => 'Image : ' . $sideload->get_error_message()], 422);
+			}
+			$image_id = (int) $sideload;
+		}
+		if ($image_id > 0) {
+			$mime = (string) get_post_mime_type($image_id);
+			if ($mime === '' || strpos($mime, 'image/') !== 0) {
+				return new WP_REST_Response(['ok' => false, 'error' => 'L’image fournie n’est pas une image valide (ID ' . $image_id . ').'], 422);
+			}
+		}
+		$date = trim((string) ($params['date'] ?? ''));
+		$time = trim((string) ($params['time'] ?? ''));
+		if ($date !== '') {
+			if ($time === '') {
+				$time = get_post_time('H:i', false, $id);
+			}
+			$moved = PKP_Scheduler::reschedule($id, $date, $time);
+			if (is_wp_error($moved)) {
+				return new WP_REST_Response([
+					'ok' => false,
+					'error' => $moved->get_error_message(),
+					'code' => $moved->get_error_code(),
+				], 422);
+			}
+		}
+
+		wp_update_post([
+			'ID' => $id,
+			'post_content' => $text_fr,
+			'post_title' => wp_trim_words($text_fr, 14, '…'),
+		]);
+		if ($text_en !== null) {
+			update_post_meta($id, PKP_CPT::META_TEXT_EN, $text_en);
+			update_post_meta($id, PKP_CPT::META_TEXT_EN_AUTO, 0);
+			delete_post_meta($id, PKP_CPT::META_X_TEXT_HASH);
+		}
+		if ($image_id > 0) {
+			set_post_thumbnail($id, $image_id);
+			update_post_meta($id, PKP_CPT::META_IMAGE_ID, $image_id);
+		}
+
+		$source = trim((string) ($params['source'] ?? 'email'));
+		$subject = trim((string) ($params['subject'] ?? ''));
+		PKP_Store::log('Punchline #' . $id . ' modifiée (' . ($source !== '' ? $source : 'email') . ($subject !== '' ? ' — ' . $subject : '') . ').');
+		$text_en_out = PKP_CPT::en($id);
+		$image_id_out = PKP_CPT::image_id($id);
+		return new WP_REST_Response([
+			'ok' => true,
+			'updated' => true,
+			'id' => $id,
+			'date' => get_post_time('Y-m-d', false, $id),
+			'time' => get_post_time('H:i', false, $id),
+			'datetime' => get_post_field('post_date', $id),
+			'text_fr' => PKP_CPT::fr($id),
+			'text_en' => $text_en_out,
+			'image_id' => $image_id_out,
+			'image_url' => $image_id_out > 0 ? PKP_CPT::image_url($id) : '',
+			'x_thread_count' => $text_en_out !== '' ? max(1, count(PKP_X::split_thread($text_en_out))) : 1,
+			'dry_run' => (int) PKP_Store::effective('dry_run') === 1,
+			'edit_url' => self::edit_url($id),
+			'calendar_url' => admin_url('admin.php?page=pk-punchline'),
+		], 200);
 	}
 
 	public static function calendar(WP_REST_Request $request): WP_REST_Response {

@@ -4,8 +4,9 @@ Ce bot tourne sur le serveur **pkcli** et poll la boîte
 `punchline@pouark.com` (o2switch). Pour chaque mail autorisé :
 
 1. archive le mail brut ;
-2. extrait la punchline FR (et éventuellement EN) ;
-3. appelle le plugin WordPress **PK Punchline Sharing** ;
+2. extrait la punchline FR (et éventuellement EN), ou détecte une demande
+   `MODIFICATION ... ID n` pour mettre à jour une punchline existante ;
+3. appelle le plugin WordPress **PK Punchline Sharing** (`/ingest` ou `/update`) ;
 4. répond dans le fil avec la date programmée et les liens ;
 5. déplace le mail dans `INBOX.Publies` ;
 6. appelle `POST /cron` pour publier les punchlines dues.
@@ -24,8 +25,8 @@ o2switch — boîte punchline@pouark.com (IMAP SSL 993)
 mailbot-punchline.service (systemd --user sur pkcli)
   │  parse → job JSON → REST WordPress (application password)
   ▼
-https://mondary.design/wp-json/pkpunchline/v1/ingest
-  │  crée la punchline programmée (LinkedIn FR + X EN)
+https://mondary.design/wp-json/pkpunchline/v1/ingest (ou /update pour une modification)
+  │  crée ou modifie la punchline programmée (LinkedIn FR + X EN)
   ▼
 Réponse SMTP o2switch (From: punchline@pouark.com)
 ```
@@ -110,6 +111,29 @@ systemctl --user status mailbot-punchline
 ```
 
 ## Format du mail
+
+### Modifier une punchline existante
+
+Un mail qui commence par une instruction de modification contenant l’ID de la
+punchline est traité comme une mise à jour et non comme une nouvelle punchline :
+
+```
+MODIFICATION de la punchline existante ID 50576. Remplacer uniquement les textes FR et EN ci-dessous,
+conserver l’image et la programmation existantes. Ne pas créer de nouvelle publication.
+
+FR :
+...
+
+EN :
+...
+```
+
+Le bot appelle `POST /wp-json/pkpunchline/v1/update` : seuls les textes FR et
+EN sont remplacés, la date, l’heure et l’image existantes sont conservées (une
+nouvelle image jointe remplace l’ancienne). La réponse mail indique
+« Punchline modifiée ✅ ». Une punchline déjà publiée ne peut plus être modifiée.
+
+### Créer une punchline
 
 Corps simple — la punchline française :
 

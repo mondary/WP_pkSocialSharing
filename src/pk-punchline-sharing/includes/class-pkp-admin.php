@@ -1357,6 +1357,7 @@ final class PKP_Admin {
 				<p>Le mailbot PKCLI envoie les punchlines à cette route avec un <strong>mot de passe d’application WordPress</strong> (utilisateur administrateur).</p>
 				<table class="form-table">
 					<tr><th>Ingestion</th><td><code><?php echo esc_html(rest_url('pkpunchline/v1/ingest')); ?></code></td></tr>
+					<tr><th>Modification</th><td><code><?php echo esc_html(rest_url('pkpunchline/v1/update')); ?></code></td></tr>
 					<tr><th>Calendrier</th><td><code><?php echo esc_html(rest_url('pkpunchline/v1/calendar')); ?></code></td></tr>
 					<tr><th>État</th><td><code><?php echo esc_html(rest_url('pkpunchline/v1/status')); ?></code></td></tr>
 					<tr><th>Cron</th><td><code><?php echo esc_html(rest_url('pkpunchline/v1/cron')); ?></code></td></tr>

@@ -70,6 +70,18 @@ RE_QUOTE_START = re.compile(
     r"^(?:-{2,}\s*Original Message\s*-{2,}|On .+ wrote\s*:|Le .+ a écrit\s*:|De\s*:\s*.+)$",
     re.I,
 )
+RE_MODIFICATION = re.compile(
+    r"\b(?:modification|modifier|modifie|mettre?\s+[aà]\s+jour|update|edit)\b",
+    re.I,
+)
+RE_TARGET_ID = re.compile(
+    r"\bID(?:\s+(?:de\s+(?:la\s+)?)?(?:punchline|post))?\s*[:#=]?\s*(\d{1,12})\b",
+    re.I,
+)
+RE_TARGET_REF = re.compile(
+    r"\b(?:punchline|post)\s+(?:existante?s?\s+)?(?:n[°o]\s*|#)\s*(\d{1,12})\b",
+    re.I,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -330,6 +342,40 @@ def extract_image(msg, conf):
     return {"path": str(path), "name": filename, "type": chosen["type"]}, ""
 
 
+def detect_modification_target(text):
+    """Retourne l'ID de la punchline à modifier si le mail est une demande de modification."""
+    preamble_lines = []
+    for line in text.splitlines():
+        if RE_DIRECTIVE.match(line):
+            break
+        preamble_lines.append(line)
+    preamble = "\n".join(preamble_lines)
+    if not RE_MODIFICATION.search(preamble):
+        return 0
+    match = RE_TARGET_ID.search(preamble) or RE_TARGET_REF.search(preamble)
+    if match:
+        target = int(match.group(1))
+        if target > 0:
+            return target
+    return 0
+
+
+def strip_modification_preamble(text, target_id):
+    """Sans labels FR/EN, retire le bloc d'instruction de modification en tête."""
+    if target_id <= 0:
+        return text
+    lines = text.splitlines()
+    if any(RE_DIRECTIVE.match(line) for line in lines):
+        return text
+    for index, line in enumerate(lines):
+        if not line.strip():
+            head = "\n".join(lines[:index])
+            if RE_MODIFICATION.search(head) and str(target_id) in head:
+                return "\n".join(lines[index + 1:]).strip()
+            break
+    return text
+
+
 def parse_mail(raw, conf):
     """Parse un mail brut -> dict de job, ou None si expéditeur non autorisé."""
     try:
@@ -357,6 +403,7 @@ def parse_mail(raw, conf):
                 image_url = url
                 break
 
+    target_id = detect_modification_target(body)
     directives = parse_directives(body)
     if directives:
         fr = directives.get("fr", "").strip()
@@ -364,7 +411,8 @@ def parse_mail(raw, conf):
         date = normalize_date(directives.get("date", ""))
         hour = normalize_hour(directives.get("hour", ""))
     else:
-        fr, en = split_fr_en(body)
+        body_for_text = strip_modification_preamble(body, target_id)
+        fr, en = split_fr_en(body_for_text)
         date, hour = "", ""
         if not fr:
             fr = re.sub(r"^(?:re|fwd|tr)\s*:\s*", "", subject, flags=re.I).strip()
@@ -375,6 +423,8 @@ def parse_mail(raw, conf):
         "from": from_addr,
         "subject": subject or "(sans objet)",
         "message_id": message_id,
+        "action": "update" if target_id > 0 else "create",
+        "target_id": target_id,
         "text_fr": fr,
         "text_en": en,
         "date": date,
@@ -518,8 +568,9 @@ def build_reply(job, result, error=""):
     msg["Message-ID"] = make_msgid(domain="pouark.com")
 
     if error:
+        action_label = "modifiée" if job.get("action") == "update" else "programmée"
         msg.set_content(
-            "La punchline n’a pas pu être programmée.\n\n"
+            f"La punchline n’a pas pu être {action_label}.\n\n"
             f"Erreur : {error}\n\n"
             "Corrige le mail puis renvoie-le. Le message d’origine est conservé dans la boîte.\n"
         )
@@ -532,9 +583,15 @@ def build_reply(job, result, error=""):
     text_fr = result.get("text_fr", job.get("text_fr", ""))
     text_en = result.get("text_en", job.get("text_en", ""))
     existing = result.get("existing")
+    is_update = job.get("action") == "update" or bool(result.get("updated"))
 
     lines = []
-    lines.append("Punchline programmée ✅" if not existing else "Punchline déjà programmée ✅")
+    if existing:
+        lines.append("Punchline déjà programmée ✅")
+    elif is_update:
+        lines.append("Punchline modifiée ✅")
+    else:
+        lines.append("Punchline programmée ✅")
     lines.append("")
     lines.append(f"Date : {date} à {hour}")
     lines.append("LinkedIn : français")
@@ -663,18 +720,39 @@ def process_job(conf, path, dry_run=False):
             Path(path).write_text(json.dumps(job, ensure_ascii=False, indent=2), encoding="utf-8")
             log(f"IMAGE {path} -> média #{image_id}")
 
-        payload = {
-            "text_fr": job.get("text_fr", ""),
-            "text_en": job.get("text_en", ""),
-            "date": job.get("date", ""),
-            "time": job.get("time", ""),
-            "source": "email",
-            "subject": job.get("subject", ""),
-            "message_id": job.get("message_id", ""),
-            "image_id": image_id,
-            "image_url": job.get("image_url", "") if image_id <= 0 else "",
-        }
-        result = wp_request(conf, "POST", "/wp-json/pkpunchline/v1/ingest", payload, dry_run=dry_run)
+        action = job.get("action") or "create"
+        target_id = int(job.get("target_id", 0) or 0)
+        if action == "update":
+            if target_id <= 0:
+                raise RuntimeError("Modification demandée sans ID de punchline cible.")
+            payload = {
+                "id": target_id,
+                "text_fr": job.get("text_fr", ""),
+                "source": "email-modification",
+                "subject": job.get("subject", ""),
+                "message_id": job.get("message_id", ""),
+            }
+            if job.get("text_en"):
+                payload["text_en"] = job.get("text_en", "")
+            if image_id > 0:
+                payload["image_id"] = image_id
+            elif job.get("image_url"):
+                payload["image_url"] = job["image_url"]
+            endpoint = "/wp-json/pkpunchline/v1/update"
+        else:
+            payload = {
+                "text_fr": job.get("text_fr", ""),
+                "text_en": job.get("text_en", ""),
+                "date": job.get("date", ""),
+                "time": job.get("time", ""),
+                "source": "email",
+                "subject": job.get("subject", ""),
+                "message_id": job.get("message_id", ""),
+                "image_id": image_id,
+                "image_url": job.get("image_url", "") if image_id <= 0 else "",
+            }
+            endpoint = "/wp-json/pkpunchline/v1/ingest"
+        result = wp_request(conf, "POST", endpoint, payload, dry_run=dry_run)
         if not result.get("ok"):
             raise RuntimeError(result.get("error", "Réponse WordPress invalide"))
         if dry_run:
@@ -684,7 +762,8 @@ def process_job(conf, path, dry_run=False):
         result_path = PROCESSED / (Path(path).stem + ".result.json")
         result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
         Path(path).unlink(missing_ok=True)
-        log(f"OK {path} -> #{result.get('id')} {result.get('date')} {result.get('time')}")
+        label = " (modifiée)" if action == "update" else ""
+        log(f"OK {path} -> #{result.get('id')} {result.get('date')} {result.get('time')}{label}")
         return True
     except Exception as exc:
         attempts = int(job.get("attempts", 0)) + 1

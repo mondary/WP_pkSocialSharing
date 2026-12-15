@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.14
+Stable tag: 2026.12.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,7 @@ Il gère un calendrier de punchlines quotidiennes :
 * publication X en anglais, traduction intégrale et thread automatique au-delà de 280 caractères ;
 * calendrier mensuel dans l’admin, statuts LinkedIn/X et liens directs vers les posts publiés ;
 * ingestion par mail via l’endpoint REST `pkpunchline/v1/ingest` ;
+* modification d’une punchline existante via l’endpoint REST `pkpunchline/v1/update` (textes FR/EN remplacés, date, heure et image conservées) ;
 * relances automatiques et manuelles en cas d’échec ;
 * backup JSON quotidien sur o2switch (passé, présent, à venir) ;
 * mode dry-run : simule LinkedIn/X sans publier, journalise textes et image ;
@@ -129,6 +130,7 @@ Namespace : `pkpunchline/v1`. Authentification : mot de passe d’application
 WordPress avec la capacité `manage_options`.
 
 * `POST /ingest` — crée et programme une punchline.
+* `POST /update` — remplace les textes FR/EN d’une punchline existante sans modifier sa date, son heure ni son image (sauf si `date`/`time` ou une nouvelle image sont fournis).
 * `GET /calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` — liste les punchlines.
 * `GET /status` — état des réseaux, traduction, prochain créneau, compteurs.
 * `POST /cron` — force la publication des punchlines dues et les relances.
@@ -181,6 +183,9 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.15 =
+* Route REST `POST /update` : modification des textes FR/EN d’une punchline programmée existante, en conservant sa date, son heure et son image (date/heure et image modifiables si explicitement fournies).
 
 = 2026.12.14 =
 * Calendrier : glisser-déposer une punchline programmée sur une autre date pour la reprogrammer (AJAX sécurisé, heure conservée, échange automatique si le jour est déjà occupé, erreurs de créneau affichées).
