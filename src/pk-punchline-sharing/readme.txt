@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.20
+Stable tag: 2026.12.21
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -193,6 +193,9 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.21 =
+* Calendrier : toute la tuile d’une punchline (image, heure, fond) est cliquable pour ouvrir l’édition, pas seulement son titre.
 
 = 2026.12.20 =
 * Calendrier : miniature de l’image affichée dans chaque carte de punchline lorsqu’une image est présente.

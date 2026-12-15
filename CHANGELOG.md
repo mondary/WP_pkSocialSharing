@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.31] - 2026-12-15
+
+### Changed
+- PK Punchline Sharing : dans le calendrier, toute la tuile d’une punchline est cliquable (image, heure, fond) pour ouvrir son édition, tout en conservant le glisser-déposer et les liens des badges réseaux.
+
 ## [2026.12.30] - 2026-12-15
 
 ### Added

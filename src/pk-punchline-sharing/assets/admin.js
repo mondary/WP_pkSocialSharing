@@ -11,6 +11,7 @@
 	var feedback = document.querySelector('.pkp-calendar-feedback');
 	var dragged = null;
 	var busy = false;
+	var suppressClickUntil = 0;
 
 	function showFeedback(message) {
 		if (!feedback) {
@@ -49,16 +50,46 @@
 		return null;
 	}
 
-	function findCard(target) {
+	function findEvent(target) {
 		var node = target;
 		while (node && node !== table) {
 			if (node.nodeType === 1 && node.classList.contains('pkp-event')) {
-				return node.classList.contains('is-draggable') ? node : null;
+				return node;
 			}
 			node = node.parentNode;
 		}
 		return null;
 	}
+
+	function findCard(target) {
+		var node = findEvent(target);
+		return node && node.classList.contains('is-draggable') ? node : null;
+	}
+
+	function hasLinkAncestor(target) {
+		var node = target;
+		while (node && node !== table) {
+			if (node.nodeType === 1 && node.tagName === 'A') {
+				return true;
+			}
+			node = node.parentNode;
+		}
+		return false;
+	}
+
+	table.addEventListener('click', function (e) {
+		if (busy || Date.now() < suppressClickUntil || hasLinkAncestor(e.target)) {
+			return;
+		}
+		var card = findEvent(e.target);
+		if (!card) {
+			return;
+		}
+		var url = card.getAttribute('data-edit-url');
+		if (url) {
+			window.location.href = url;
+		}
+	});
 
 	table.addEventListener('dragstart', function (e) {
 		if (busy) {
@@ -69,6 +100,7 @@
 		if (!card) {
 			return;
 		}
+		suppressClickUntil = Date.now() + 300;
 		dragged = card;
 		card.classList.add('is-dragging');
 		if (e.dataTransfer) {
@@ -87,6 +119,7 @@
 			dragged.classList.remove('is-dragging');
 		}
 		dragged = null;
+		suppressClickUntil = Date.now() + 250;
 		clearTargets();
 	});
 
@@ -132,6 +165,7 @@
 			return;
 		}
 		e.preventDefault();
+		suppressClickUntil = Date.now() + 300;
 		var card = dragged;
 		var id = card.getAttribute('data-punchline-id');
 		var fromDate = card.getAttribute('data-date');
