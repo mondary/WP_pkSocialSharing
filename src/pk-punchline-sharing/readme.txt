@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.15
+Stable tag: 2026.12.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -20,6 +20,7 @@ Il gère un calendrier de punchlines quotidiennes :
 * publication LinkedIn en français ;
 * publication X en anglais, traduction intégrale et thread automatique au-delà de 280 caractères ;
 * calendrier mensuel dans l’admin, statuts LinkedIn/X et liens directs vers les posts publiés ;
+* duplication d’une punchline en copie programmée au prochain créneau libre, avec choix des réseaux (ex. X uniquement) ;
 * ingestion par mail via l’endpoint REST `pkpunchline/v1/ingest` ;
 * modification d’une punchline existante via l’endpoint REST `pkpunchline/v1/update` (textes FR/EN remplacés, date, heure et image conservées) ;
 * relances automatiques et manuelles en cas d’échec ;
@@ -115,6 +116,11 @@ sert de back-office de planification et de suivi.
 * Les badges du calendrier ouvrent directement le post du réseau lorsqu’il existe.
 * « Prochaines punchlines » liste les prochains créneaux avec les statuts
   LinkedIn et X.
+* « Dernières publiées » propose de dupliquer une punchline publiée : par
+  défaut seuls les réseaux en échec sont cochés (ex. « Dupliquer X » pour un
+  post publié sur LinkedIn mais pas sur X). La copie est programmée au prochain
+  créneau libre avec les mêmes textes et la même image ; le réseau non retenu
+  reste désactivé pour cette copie.
 * L’édition permet de modifier le texte FR, la version EN, la date, l’heure,
   de traduire manuellement, de publier immédiatement ou de relancer un réseau.
 
@@ -183,6 +189,9 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.16 =
+* Duplication d’une punchline existante en copie programmée au prochain créneau libre, avec choix des réseaux (LinkedIn, X ou les deux). Depuis « Dernières publiées », les réseaux déjà publiés sont décochés par défaut (ex. « Dupliquer X »). Un réseau non retenu est marqué « Désactivé » et ignoré à la publication.
 
 = 2026.12.15 =
 * Route REST `POST /update` : modification des textes FR/EN d’une punchline programmée existante, en conservant sa date, son heure et son image (date/heure et image modifiables si explicitement fournies).

@@ -646,7 +646,7 @@ final class PKP_Scheduler {
 		if ($li_on && ($only === '' || $only === 'linkedin')) {
 			$status = PKP_CPT::network_status($id, 'linkedin');
 			if ($dry_run) {
-				if ($status !== 'ok' && $status !== 'skipped') {
+				if (!in_array($status, ['ok', 'skipped', 'disabled'], true)) {
 					$image_id = PKP_CPT::image_id($id);
 					$preview = [
 						'network' => 'linkedin',
@@ -665,7 +665,7 @@ final class PKP_Scheduler {
 			} else {
 				$attempts = (int) get_post_meta($id, PKP_CPT::META_LI_ATTEMPTS, true);
 				$at = (int) get_post_meta($id, PKP_CPT::META_LI_AT, true);
-				$skip = $status === 'ok'
+				$skip = in_array($status, ['ok', 'disabled'], true)
 					|| ($status === 'sending' && $at > 0 && (time() - $at) < 30 * MINUTE_IN_SECONDS)
 					|| (in_array($status, ['error', 'sending'], true) && $attempts >= $max_attempts);
 				if (!$skip && self::acquire_lock($id, 'linkedin')) {
@@ -702,7 +702,7 @@ final class PKP_Scheduler {
 		if ($x_on && ($only === '' || $only === 'x')) {
 			$status = PKP_CPT::network_status($id, 'x');
 			if ($dry_run) {
-				if ($status !== 'ok' && $status !== 'skipped') {
+				if (!in_array($status, ['ok', 'skipped', 'disabled'], true)) {
 					$text_en = self::resolve_english($id, $text_fr);
 					if (is_wp_error($text_en)) {
 						update_post_meta($id, PKP_CPT::META_X_STATUS, 'error');
@@ -728,7 +728,7 @@ final class PKP_Scheduler {
 			} else {
 				$attempts = (int) get_post_meta($id, PKP_CPT::META_X_ATTEMPTS, true);
 				$at = (int) get_post_meta($id, PKP_CPT::META_X_AT, true);
-				$skip = $status === 'ok'
+				$skip = in_array($status, ['ok', 'disabled'], true)
 					|| ($status === 'sending' && $at > 0 && (time() - $at) < 30 * MINUTE_IN_SECONDS)
 					|| (in_array($status, ['error', 'sending'], true) && $attempts >= $max_attempts);
 				if (!$skip && self::acquire_lock($id, 'x')) {
@@ -772,8 +772,8 @@ final class PKP_Scheduler {
 			}
 		}
 
-		$li_ok = !$li_on || in_array(PKP_CPT::network_status($id, 'linkedin'), ['ok', 'skipped'], true);
-		$x_ok = !$x_on || in_array(PKP_CPT::network_status($id, 'x'), ['ok', 'skipped'], true);
+		$li_ok = !$li_on || in_array(PKP_CPT::network_status($id, 'linkedin'), ['ok', 'skipped', 'disabled'], true);
+		$x_ok = !$x_on || in_array(PKP_CPT::network_status($id, 'x'), ['ok', 'skipped', 'disabled'], true);
 		if ($li_ok && $x_ok) {
 			update_post_meta($id, PKP_CPT::META_DONE_AT, time());
 		}

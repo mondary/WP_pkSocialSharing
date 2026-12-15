@@ -544,8 +544,34 @@
 
 .pkp-actions-row {
 	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
 	gap: 10px;
 	margin-top: 16px;
+}
+
+.pkp-duplicate-form {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.pkp-duplicate-fields {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.pkp-duplicate-fields .pkp-check {
+	margin-right: 0;
+}
+
+.pkp-row-actions {
+	white-space: nowrap;
+}
+
+.pkp-row-actions .button {
+	margin-right: 4px;
 }
 
 .pkp-check {

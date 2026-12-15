@@ -150,7 +150,7 @@ final class PKP_CPT {
 		$ok = 0;
 		$skipped = 0;
 		$total = 0;
-		if ($li_on) {
+		if ($li_on && $li !== 'disabled') {
 			$total++;
 			if ($li === 'ok') {
 				$ok++;
@@ -160,7 +160,7 @@ final class PKP_CPT {
 				$skipped++;
 			}
 		}
-		if ($x_on) {
+		if ($x_on && $x !== 'disabled') {
 			$total++;
 			if ($x === 'ok') {
 				$ok++;
@@ -189,7 +189,7 @@ final class PKP_CPT {
 	/**
 	 * Badge HTML d'un réseau.
 	 *
-	 * @param string $status pending|sending|ok|error|skipped
+	 * @param string $status pending|sending|ok|error|skipped|disabled
 	 * @return string
 	 */
 	public static function badge(string $status): string {
@@ -198,6 +198,7 @@ final class PKP_CPT {
 			'sending' => ['En cours', 'warn'],
 			'error' => ['Échec', 'bad'],
 			'skipped' => ['Dry-run', 'muted'],
+			'disabled' => ['Désactivé', 'muted'],
 			'pending' => ['En attente', 'muted'],
 		];
 		$entry = $map[$status] ?? ['—', 'muted'];

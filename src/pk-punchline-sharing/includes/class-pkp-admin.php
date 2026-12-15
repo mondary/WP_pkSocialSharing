@@ -74,6 +74,7 @@ final class PKP_Admin {
 		}
 		$actions = [
 			'pkp_save' => 'handle_save',
+			'pkp_duplicate' => 'handle_duplicate',
 			'pkp_delete' => 'handle_delete',
 			'pkp_retry' => 'handle_retry',
 			'pkp_publish_now' => 'handle_publish_now',
@@ -186,6 +187,89 @@ final class PKP_Admin {
 		}
 		self::flash('success', 'Punchline programmée le ' . $res['date'] . ' à ' . $res['time'] . '.');
 		self::redirect('pk-punchline-edit', ['id' => (int) $res['id']]);
+	}
+
+	/**
+	 * Réseaux cochés par défaut pour une duplication : pour une punchline déjà
+	 * publiée, on ne repropose que les réseaux non publiés (ex. X seul).
+	 *
+	 * @return string[]
+	 */
+	private static function duplicate_default_networks(int $id): array {
+		if (get_post_status($id) !== 'publish') {
+			return ['linkedin', 'x'];
+		}
+		$networks = [];
+		if (PKP_CPT::network_status($id, 'linkedin') !== 'ok') {
+			$networks[] = 'linkedin';
+		}
+		if (PKP_CPT::network_status($id, 'x') !== 'ok') {
+			$networks[] = 'x';
+		}
+		return $networks ?: ['linkedin', 'x'];
+	}
+
+	private static function network_labels(array $networks): string {
+		$labels = [];
+		if (in_array('linkedin', $networks, true)) {
+			$labels[] = 'LinkedIn';
+		}
+		if (in_array('x', $networks, true)) {
+			$labels[] = 'X';
+		}
+		return implode(' + ', $labels);
+	}
+
+	private static function handle_duplicate(): void {
+		check_admin_referer('pkp_duplicate');
+		$id = (int) ($_POST['id'] ?? 0);
+		$post = get_post($id);
+		if (!$post || $post->post_type !== PKP_CPT::TYPE || $post->post_status === 'trash') {
+			self::flash('error', 'Punchline introuvable.');
+			self::redirect('pk-punchline');
+		}
+		$raw_networks = isset($_POST['networks']) && is_array($_POST['networks']) ? wp_unslash($_POST['networks']) : [];
+		$networks = [];
+		foreach ($raw_networks as $raw_network) {
+			$network = sanitize_key((string) $raw_network);
+			if (in_array($network, ['linkedin', 'x'], true)) {
+				$networks[] = $network;
+			}
+		}
+		$networks = array_values(array_unique($networks));
+		if (!$networks) {
+			self::flash('error', 'Choisis au moins un réseau pour la copie.');
+			self::redirect('pk-punchline-edit', ['id' => $id]);
+		}
+		$slot = PKP_Scheduler::next_free_slot();
+		if (is_wp_error($slot)) {
+			self::flash('error', $slot->get_error_message());
+			self::redirect('pk-punchline-edit', ['id' => $id]);
+		}
+		$res = PKP_Scheduler::create([
+			'text_fr' => PKP_CPT::fr($id),
+			'text_en' => PKP_CPT::en($id),
+			'date' => $slot['date'],
+			'time' => $slot['time'],
+			'source' => 'duplicate',
+			'subject' => (string) get_post_meta($id, PKP_CPT::META_EMAIL_SUBJECT, true),
+			'image_id' => PKP_CPT::image_id($id),
+		]);
+		if (is_wp_error($res)) {
+			self::flash('error', $res->get_error_message());
+			self::redirect('pk-punchline-edit', ['id' => $id]);
+		}
+		$new_id = (int) $res['id'];
+		if (!in_array('linkedin', $networks, true)) {
+			update_post_meta($new_id, PKP_CPT::META_LI_STATUS, 'disabled');
+		}
+		if (!in_array('x', $networks, true)) {
+			update_post_meta($new_id, PKP_CPT::META_X_STATUS, 'disabled');
+		}
+		$labels = self::network_labels($networks);
+		PKP_Store::log('Punchline #' . $new_id . ' dupliquée depuis #' . $id . ' (' . $labels . ').');
+		self::flash('success', 'Punchline dupliquée et programmée le ' . $res['date'] . ' à ' . $res['time'] . ' (' . $labels . ').');
+		self::redirect('pk-punchline-edit', ['id' => $new_id]);
 	}
 
 	private static function handle_delete(): void {
@@ -653,10 +737,13 @@ final class PKP_Admin {
 			return;
 		}
 		echo '<table class="widefat striped pkp-table"><thead><tr>';
-		echo '<th style="width:120px;">Date</th><th style="width:70px;">Heure</th><th>Punchline</th><th style="width:110px;">LinkedIn</th><th style="width:90px;">X</th><th style="width:80px;">Statut</th>';
+		echo '<th style="width:120px;">Date</th><th style="width:70px;">Heure</th><th>Punchline</th><th style="width:110px;">LinkedIn</th><th style="width:90px;">X</th><th style="width:80px;">Statut</th><th style="width:170px;">Actions</th>';
 		echo '</tr></thead><tbody>';
 		foreach ($ids as $id) {
 			$display = PKP_CPT::display_status($id);
+			$duplicate_networks = self::duplicate_default_networks($id);
+			$duplicate_labels = self::network_labels($duplicate_networks);
+			$duplicate_button = count($duplicate_networks) === 1 ? 'Dupliquer ' . ($duplicate_networks[0] === 'x' ? 'X' : 'LinkedIn') : 'Dupliquer';
 			echo '<tr>';
 			echo '<td>' . esc_html(get_post_time('Y-m-d', false, $id)) . '</td>';
 			echo '<td>' . esc_html(get_post_time('H:i', false, $id)) . '</td>';
@@ -664,6 +751,14 @@ final class PKP_Admin {
 			echo '<td>' . self::network_cell($id, 'linkedin') . '</td>';
 			echo '<td>' . self::network_cell($id, 'x') . '</td>';
 			echo '<td><span class="pkp-badge pkp-badge--' . esc_attr($display['tone']) . '">' . esc_html($display['label']) . '</span></td>';
+			echo '<td class="pkp-row-actions"><a class="button button-small" href="' . esc_url(admin_url('admin.php?page=pk-punchline-edit&id=' . $id)) . '">Modifier</a> ';
+			echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="pkp-inline-form" title="Créer une copie programmée pour : ' . esc_attr($duplicate_labels) . '">';
+			wp_nonce_field('pkp_duplicate');
+			echo '<input type="hidden" name="action" value="pkp_duplicate"><input type="hidden" name="id" value="' . esc_attr((string) $id) . '">';
+			foreach ($duplicate_networks as $duplicate_network) {
+				echo '<input type="hidden" name="networks[]" value="' . esc_attr($duplicate_network) . '">';
+			}
+			echo '<button type="submit" class="button button-small">' . esc_html($duplicate_button) . '</button></form></td>';
 			echo '</tr>';
 		}
 		echo '</tbody></table>';
@@ -915,12 +1010,23 @@ final class PKP_Admin {
 
 			<?php if (!$is_new) : ?>
 				<?php self::render_share_panel($id); ?>
+				<?php $duplicate_defaults = self::duplicate_default_networks($id); ?>
 				<div class="pkp-actions-row">
 					<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="pkp-inline-form" onsubmit="return confirm(<?php echo $published ? "'Publier les réseaux encore en attente maintenant ?'" : "'Publier cette punchline immédiatement sur LinkedIn et X ?'"; ?>);">
 						<?php wp_nonce_field('pkp_publish_now'); ?>
 						<input type="hidden" name="action" value="pkp_publish_now">
 						<input type="hidden" name="id" value="<?php echo esc_attr((string) $id); ?>">
 						<button type="submit" class="button button-secondary"><?php echo $published ? 'Publier les réseaux en attente' : 'Publier maintenant'; ?></button>
+					</form>
+					<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="pkp-inline-form pkp-duplicate-form" title="Crée une nouvelle punchline programmée au prochain créneau libre, avec les textes et l’image de celle-ci.">
+						<?php wp_nonce_field('pkp_duplicate'); ?>
+						<input type="hidden" name="action" value="pkp_duplicate">
+						<input type="hidden" name="id" value="<?php echo esc_attr((string) $id); ?>">
+						<span class="pkp-duplicate-fields">
+							<label class="pkp-check"><input type="checkbox" name="networks[]" value="linkedin" <?php checked(in_array('linkedin', $duplicate_defaults, true)); ?>> LinkedIn</label>
+							<label class="pkp-check"><input type="checkbox" name="networks[]" value="x" <?php checked(in_array('x', $duplicate_defaults, true)); ?>> X</label>
+						</span>
+						<button type="submit" class="button">Dupliquer</button>
 					</form>
 					<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="pkp-inline-form" onsubmit="return confirm('Supprimer définitivement cette punchline ?');">
 						<?php wp_nonce_field('pkp_delete'); ?>
@@ -1135,7 +1241,10 @@ final class PKP_Admin {
 					<?php if ($li_error !== '') : ?>
 						<p class="pkp-error-text"><?php echo esc_html($li_error); ?></p>
 					<?php endif; ?>
-					<?php if ($post_status === 'publish' && $li_status !== 'ok') : ?>
+					<?php if ($li_status === 'disabled') : ?>
+						<p class="pkp-muted">Réseau désactivé pour cette punchline.</p>
+					<?php endif; ?>
+					<?php if ($post_status === 'publish' && $li_status !== 'ok' && $li_status !== 'disabled') : ?>
 						<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="pkp-inline-form">
 							<?php wp_nonce_field('pkp_retry'); ?>
 							<input type="hidden" name="action" value="pkp_retry">
@@ -1163,7 +1272,10 @@ final class PKP_Admin {
 						?>
 						<p class="pkp-muted">Thread de <?php echo esc_html((string) $x_thread_count); ?> tweets.</p>
 					<?php endif; ?>
-					<?php if ($post_status === 'publish' && $x_status !== 'ok') : ?>
+					<?php if ($x_status === 'disabled') : ?>
+						<p class="pkp-muted">Réseau désactivé pour cette punchline.</p>
+					<?php endif; ?>
+					<?php if ($post_status === 'publish' && $x_status !== 'ok' && $x_status !== 'disabled') : ?>
 						<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="pkp-inline-form">
 							<?php wp_nonce_field('pkp_retry'); ?>
 							<input type="hidden" name="action" value="pkp_retry">

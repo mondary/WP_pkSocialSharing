@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.25] - 2026-12-15
+
+### Added
+- PK Punchline Sharing : duplication d’une punchline en copie programmée au prochain créneau libre, avec choix des réseaux dans l’édition et bouton rapide « Dupliquer X » / « Dupliquer LinkedIn » dans « Dernières publiées » pour les réseaux encore non publiés. Un réseau non retenu passe au statut « Désactivé » et n’est jamais publié pour cette copie ; textes et image sont repris.
+
 ## [2026.12.24] - 2026-12-15
 
 ### Added
