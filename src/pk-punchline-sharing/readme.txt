@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.21
+Stable tag: 2026.12.24
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,6 +21,7 @@ Il gère un calendrier de punchlines quotidiennes :
 * publication X en anglais, traduction intégrale et thread automatique au-delà de 280 caractères ;
 * calendrier mensuel dans l’admin, statuts LinkedIn/X et liens directs vers les posts publiés ;
 * duplication d’une punchline en copie programmée au prochain créneau libre, avec choix des réseaux (ex. X uniquement) ;
+* section publique « Réflexions » sur le site (`/reflexions/`) pour les punchlines publiées, séparée des articles d’outils, avec version EN, image, liens sociaux, flux RSS et sitemap ;
 * ingestion par mail via l’endpoint REST `pkpunchline/v1/ingest` ;
 * modification d’une punchline existante via l’endpoint REST `pkpunchline/v1/update` (textes FR/EN remplacés, date, heure et image conservées) ;
 * relances automatiques et manuelles en cas d’échec ;
@@ -126,6 +127,17 @@ sert de back-office de planification et de suivi.
 * L’édition permet de modifier le texte FR, la version EN, la date, l’heure,
   de traduire manuellement, de publier immédiatement ou de relancer un réseau.
 
+== Réflexions (section publique du site) ==
+
+* Archive publique : `/reflexions/` ; page unique : `/reflexions/<slug>/` ; flux RSS : `/reflexions/feed/`.
+* Chaque punchline publiée est publiée dans Réflexions si la case « Publier dans Réflexions » est cochée dans son édition (cochée par défaut ; décochable pour exclure un texte).
+* La page reprend le texte FR sans hashtags ni Markdown, l’image, la version EN repliable et les liens vers les posts LinkedIn/X.
+* Réglages → Réflexions : activer/désactiver, resynchroniser, purger.
+* Réversibilité :
+  1. Décocher « Activer la section publique Réflexions » (ou `POST /wp-json/pkpunchline/v1/settings` avec `{"site_reflections_enabled":0}`) masque immédiatement archive, pages, lien de menu, RSS et sitemap sans supprimer les données.
+  2. « Supprimer la section et les marqueurs » supprime tous les posts `pkp_reflection`, les métas `_pkp_site_publish` / `_pkp_reflection_id` et remet l’option à 0 : aucun débris en base.
+  3. Pour retirer le code, purger d’abord puis redéployer l’archive précédente (`release/pk-punchline-sharing-v2026.12.21.zip`) par FTP ; aucune table ni menu n’a été créé en base (le lien de menu est ajouté à l’affichage par filtre).
+
 == Créneaux ==
 
 Par défaut : `10:00`, `11:00`, `12:00`, `13:00`, `14:00`.
@@ -141,6 +153,7 @@ WordPress avec la capacité `manage_options`.
 * `POST /update` — remplace les textes FR/EN d’une punchline existante sans modifier sa date, son heure ni son image (sauf si `date`/`time` ou une nouvelle image sont fournis ; retourne aussi `x_thread`).
 * `POST /retry` — relance un réseau (`network`: `linkedin` ou `x`) ou tous les réseaux en échec si `network` est omis.
 * `GET /notifications` — liste les e-mails d’échec en attente d’envoi dans le fil du mail d’origine ; `POST /notifications/ack` avec `ids` les acquitte.
+* `POST /reflections/sync` — crée/met à jour les pages Réflexions des punchlines publiées ; `ids` optionnel, `publish` optionnel pour cocher/décocher la publication site.
 * `GET /calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` — liste les punchlines.
 * `GET /status` — état des réseaux, traduction, prochain créneau, compteurs.
 * `POST /cron` — force la publication des punchlines dues et les relances.
@@ -193,6 +206,12 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.23 =
+* Réflexions : description et URL canonique de l’archive `/reflexions/` fournies à Slim SEO.
+
+= 2026.12.22 =
+* Section publique « Réflexions » (`/reflexions/`) : archive, pages uniques, version EN repliable, image, liens LinkedIn/X, RSS, sitemap, lien de menu à l’affichage ; case de publication par punchline, onglet Réglages → Réflexions avec activation, resynchronisation et purge complète pour la réversibilité.
 
 = 2026.12.21 =
 * Calendrier : toute la tuile d’une punchline (image, heure, fond) est cliquable pour ouvrir l’édition, pas seulement son titre.

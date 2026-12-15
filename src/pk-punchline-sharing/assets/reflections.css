@@ -1,0 +1,241 @@
+/* PK Punchline — section publique Réflexions */
+.pkp-reflections {
+	max-width: 1120px;
+	margin: 0 auto;
+	padding: 48px 20px 80px;
+}
+
+.pkp-reflections-header {
+	max-width: 720px;
+	margin-bottom: 36px;
+}
+
+.pkp-reflections-kicker {
+	margin: 0 0 8px;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: .12em;
+	text-transform: uppercase;
+	color: var(--global-palette-highlight, #2563eb);
+}
+
+.pkp-reflections-header h1 {
+	margin: 0 0 12px;
+	font-size: clamp(2rem, 4vw, 2.8rem);
+	line-height: 1.12;
+	color: #111827;
+}
+
+.pkp-reflections-lede {
+	margin: 0;
+	font-size: 1.05rem;
+	line-height: 1.6;
+	color: #4b5563;
+}
+
+.pkp-reflections-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+	gap: 24px;
+}
+
+.pkp-reflection-card {
+	background: #fff;
+	border: 1px solid #e5e7eb;
+	border-radius: 14px;
+	overflow: hidden;
+	transition: transform .15s ease, box-shadow .15s ease;
+}
+
+.pkp-reflection-card:hover {
+	transform: translateY(-2px);
+	box-shadow: 0 12px 30px rgba(17, 24, 39, .09);
+}
+
+.pkp-reflection-card-link {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	color: inherit;
+	text-decoration: none;
+}
+
+.pkp-reflection-card-thumb {
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	background: #f3f4f6;
+}
+
+.pkp-reflection-card-thumb img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.pkp-reflection-card-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 8px;
+	padding: 18px 20px 20px;
+}
+
+.pkp-reflection-card-date {
+	font-size: 12px;
+	letter-spacing: .06em;
+	text-transform: uppercase;
+	color: #6b7280;
+}
+
+.pkp-reflection-card h2 {
+	margin: 0;
+	font-size: 1.15rem;
+	line-height: 1.35;
+	color: #111827;
+}
+
+.pkp-reflection-card p {
+	margin: 0;
+	font-size: .95rem;
+	line-height: 1.55;
+	color: #4b5563;
+}
+
+.pkp-reflection-more {
+	margin-top: auto;
+	padding-top: 10px;
+	font-size: 13px;
+	font-weight: 600;
+	color: var(--global-palette-highlight, #2563eb);
+}
+
+.pkp-reflections .pagination,
+.pkp-reflections .navigation.pagination {
+	margin-top: 36px;
+}
+
+.pkp-reflections-empty {
+	color: #6b7280;
+	font-style: italic;
+}
+
+/* Page unique */
+.pkp-reflections--single {
+	max-width: 800px;
+}
+
+.pkp-reflection-single-header {
+	margin-bottom: 28px;
+}
+
+.pkp-reflection-back {
+	display: inline-block;
+	margin-bottom: 20px;
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--global-palette-highlight, #2563eb);
+	text-decoration: none;
+}
+
+.pkp-reflection-single-date {
+	display: block;
+	margin-bottom: 10px;
+	font-size: 12px;
+	letter-spacing: .08em;
+	text-transform: uppercase;
+	color: #6b7280;
+}
+
+.pkp-reflection-single-header h1 {
+	margin: 0;
+	font-size: clamp(1.8rem, 3.5vw, 2.5rem);
+	line-height: 1.18;
+	color: #111827;
+}
+
+.pkp-reflection-hero {
+	margin: 0 0 32px;
+	border-radius: 16px;
+	overflow: hidden;
+	background: #f3f4f6;
+}
+
+.pkp-reflection-hero img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.pkp-reflection-content {
+	font-size: 1.08rem;
+	line-height: 1.78;
+	color: #1f2937;
+}
+
+.pkp-reflection-content p {
+	margin: 0 0 1.35em;
+}
+
+.pkp-reflection-content p:last-child {
+	margin-bottom: 0;
+}
+
+.pkp-reflection-en {
+	margin-top: 40px;
+	padding: 18px 22px;
+	background: #f9fafb;
+	border: 1px solid #e5e7eb;
+	border-radius: 12px;
+}
+
+.pkp-reflection-en summary {
+	cursor: pointer;
+	font-weight: 600;
+	color: #374151;
+}
+
+.pkp-reflection-en .pkp-reflection-content {
+	margin-top: 18px;
+	padding-top: 18px;
+	border-top: 1px solid #e5e7eb;
+	font-size: 1rem;
+}
+
+.pkp-reflection-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	margin-top: 36px;
+	padding-top: 20px;
+	border-top: 1px solid #e5e7eb;
+	font-size: 14px;
+	color: #6b7280;
+}
+
+.pkp-reflection-links a {
+	display: inline-flex;
+	align-items: center;
+	padding: 6px 12px;
+	border: 1px solid #d1d5db;
+	border-radius: 999px;
+	font-weight: 600;
+	color: #374151;
+	text-decoration: none;
+}
+
+.pkp-reflection-links a:hover {
+	border-color: var(--global-palette-highlight, #2563eb);
+	color: var(--global-palette-highlight, #2563eb);
+}
+
+@media (max-width: 640px) {
+	.pkp-reflections {
+		padding: 32px 16px 56px;
+	}
+
+	.pkp-reflections-grid {
+		grid-template-columns: 1fr;
+	}
+}

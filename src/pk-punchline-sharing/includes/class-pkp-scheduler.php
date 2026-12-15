@@ -899,6 +899,9 @@ final class PKP_Scheduler {
 		if ($notify) {
 			self::maybe_queue_failure_notification($id);
 		}
+		if (class_exists('PKP_Reflections') && PKP_Reflections::enabled()) {
+			PKP_Reflections::sync($id);
+		}
 	}
 
 	/**

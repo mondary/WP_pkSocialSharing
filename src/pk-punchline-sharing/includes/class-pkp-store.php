@@ -61,6 +61,7 @@ final class PKP_Store {
 			'dry_run' => 0,
 			'linkedin_max_chars' => 3000,
 			'x_max_chars' => 280,
+			'site_reflections_enabled' => 1,
 
 			'log_enabled' => 0,
 		];

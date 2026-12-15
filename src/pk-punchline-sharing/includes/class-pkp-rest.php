@@ -42,6 +42,11 @@ final class PKP_REST {
 			'permission_callback' => [__CLASS__, 'can_manage'],
 			'callback' => [__CLASS__, 'cron'],
 		]);
+		register_rest_route(self::NS, '/reflections/sync', [
+			'methods' => 'POST',
+			'permission_callback' => [__CLASS__, 'can_manage'],
+			'callback' => [__CLASS__, 'reflections_sync'],
+		]);
 		register_rest_route(self::NS, '/notifications', [
 			'methods' => 'GET',
 			'permission_callback' => [__CLASS__, 'can_manage'],
@@ -595,6 +600,54 @@ final class PKP_REST {
 		return new WP_REST_Response($response, 200);
 	}
 
+	public static function reflections_sync(WP_REST_Request $request): WP_REST_Response {
+		$params = $request->get_json_params();
+		if (!is_array($params)) {
+			$params = $request->get_params();
+		}
+		$publish = array_key_exists('publish', $params) ? (bool) filter_var($params['publish'], FILTER_VALIDATE_BOOLEAN) : null;
+		$ids = [];
+		if (isset($params['ids']) && is_array($params['ids'])) {
+			foreach ($params['ids'] as $id) {
+				$id = (int) $id;
+				if ($id > 0) {
+					$ids[] = $id;
+				}
+			}
+		}
+		$results = [];
+		if ($ids) {
+			foreach ($ids as $id) {
+				if (get_post_type($id) !== PKP_CPT::TYPE) {
+					$results[$id] = ['ok' => false, 'error' => 'Punchline introuvable.'];
+					continue;
+				}
+				if ($publish !== null) {
+					update_post_meta($id, PKP_Reflections::META_SITE_PUBLISH, $publish ? 1 : 0);
+				}
+				$res = PKP_Reflections::sync($id);
+				if (is_wp_error($res)) {
+					$results[$id] = ['ok' => false, 'error' => $res->get_error_message()];
+				} else {
+					$results[$id] = [
+						'ok' => true,
+						'reflection_id' => (int) $res,
+						'url' => $res > 0 ? (string) get_permalink((int) $res) : '',
+					];
+				}
+			}
+		} else {
+			$count = PKP_Reflections::sync_all_published();
+			$results['all'] = ['ok' => true, 'count' => $count];
+		}
+		PKP_Reflections::flush_rules();
+		return new WP_REST_Response([
+			'ok' => true,
+			'enabled' => PKP_Reflections::enabled(),
+			'results' => $results,
+		], 200);
+	}
+
 	public static function notifications(): WP_REST_Response {
 		$queue = get_option('pkpunchline_notifications', []);
 		if (!is_array($queue)) {
@@ -723,10 +776,14 @@ final class PKP_REST {
 			$params = $request->get_params();
 		}
 		$patch = [];
-		foreach (['linkedin_enabled', 'x_enabled', 'one_per_day', 'log_enabled', 'dry_run'] as $key) {
+		foreach (['linkedin_enabled', 'x_enabled', 'one_per_day', 'log_enabled', 'dry_run', 'site_reflections_enabled'] as $key) {
 			if (array_key_exists($key, $params)) {
 				$patch[$key] = empty($params[$key]) ? 0 : 1;
 			}
+		}
+		if (array_key_exists('site_reflections_enabled', $patch)
+			&& (int) $patch['site_reflections_enabled'] !== (int) PKP_Store::effective('site_reflections_enabled')) {
+			update_option(PKP_Reflections::OPTION_FLUSH, 1, false);
 		}
 		foreach (['days_ahead', 'retry_minutes', 'max_attempts', 'linkedin_max_chars', 'x_max_chars'] as $key) {
 			if (array_key_exists($key, $params)) {
@@ -758,6 +815,7 @@ final class PKP_REST {
 			'x_enabled' => (int) PKP_Store::effective('x_enabled'),
 			'one_per_day' => (int) PKP_Store::effective('one_per_day'),
 			'dry_run' => (int) PKP_Store::effective('dry_run'),
+			'site_reflections_enabled' => (int) PKP_Store::effective('site_reflections_enabled'),
 			'slots' => PKP_Store::slots(),
 		], 200);
 	}

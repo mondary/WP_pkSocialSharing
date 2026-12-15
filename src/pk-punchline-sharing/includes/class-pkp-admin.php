@@ -160,6 +160,10 @@ final class PKP_Admin {
 					self::redirect('pk-punchline-edit', ['id' => $id]);
 				}
 			}
+			update_post_meta($id, PKP_Reflections::META_SITE_PUBLISH, !empty($_POST['site_publish']) ? 1 : 0);
+			if (PKP_Reflections::enabled()) {
+				PKP_Reflections::sync($id);
+			}
 			self::flash('success', $translated ? 'Punchline enregistrée et traduction complète EN mise à jour.' : 'Punchline enregistrée.');
 			self::redirect('pk-punchline-edit', ['id' => $id]);
 		}
@@ -185,6 +189,7 @@ final class PKP_Admin {
 			self::flash('error', $res->get_error_message());
 			self::redirect('pk-punchline-edit');
 		}
+		update_post_meta((int) $res['id'], PKP_Reflections::META_SITE_PUBLISH, !empty($_POST['site_publish']) ? 1 : 0);
 		self::flash('success', 'Punchline programmée le ' . $res['date'] . ' à ' . $res['time'] . '.');
 		self::redirect('pk-punchline-edit', ['id' => (int) $res['id']]);
 	}
@@ -339,6 +344,16 @@ final class PKP_Admin {
 			}
 			self::redirect('pk-punchline-settings', ['tab' => 'reseaux']);
 		}
+		if ($do === 'sync_reflections') {
+			$count = PKP_Reflections::sync_all_published();
+			self::flash('success', $count . ' réflexion(s) synchronisée(s) sur le site.');
+			self::redirect('pk-punchline-settings', ['tab' => 'reflexions']);
+		}
+		if ($do === 'purge_reflections') {
+			$res = PKP_Reflections::purge_all();
+			self::flash('success', 'Section Réflexions supprimée : ' . (int) $res['reflections'] . ' page(s), ' . (int) $res['flags'] . ' marqueur(s).');
+			self::redirect('pk-punchline-settings', ['tab' => 'reflexions']);
+		}
 		if ($do === 'backup_now') {
 			$res = PKP_Backup::snapshot('manual');
 			if (is_wp_error($res)) {
@@ -418,6 +433,13 @@ final class PKP_Admin {
 			$patch['one_per_day'] = empty($post['one_per_day']) ? 0 : 1;
 			$patch['log_enabled'] = empty($post['log_enabled']) ? 0 : 1;
 			$patch['dry_run'] = empty($post['dry_run']) ? 0 : 1;
+		}
+		if ($tab === 'reflexions') {
+			$new_enabled = empty($post['site_reflections_enabled']) ? 0 : 1;
+			if ($new_enabled !== (int) PKP_Store::effective('site_reflections_enabled')) {
+				update_option(PKP_Reflections::OPTION_FLUSH, 1, false);
+			}
+			$patch['site_reflections_enabled'] = $new_enabled;
 		}
 		foreach (['days_ahead', 'retry_minutes', 'max_attempts', 'linkedin_max_chars', 'x_max_chars'] as $num_key) {
 			if (array_key_exists($num_key, $post)) {
@@ -825,6 +847,7 @@ final class PKP_Admin {
 		$date = $post ? get_post_time('Y-m-d', false, $id) : (isset($_GET['date']) ? sanitize_text_field(wp_unslash((string) $_GET['date'])) : (string) ($draft['date'] ?? ''));
 		$time = $post ? get_post_time('H:i', false, $id) : ((string) ($draft['time'] ?? '') !== '' ? (string) $draft['time'] : PKP_Scheduler::first_slot());
 		$image_id = $post ? PKP_CPT::image_id($id) : (int) ($draft['image_id'] ?? 0);
+		$site_publish = $post ? (get_post_meta($id, PKP_Reflections::META_SITE_PUBLISH, true) !== '0') : true;
 		$li_profile = PKP_LinkedIn::profile();
 		$x_profile = PKP_X::profile();
 		$li_name = trim((string) ($li_profile['name'] ?? '')) ?: 'Votre profil LinkedIn';
@@ -899,6 +922,9 @@ final class PKP_Admin {
 								Un post par jour par défaut. Date vide : prochain créneau libre.
 							<?php endif; ?>
 						</small>
+						<?php if (PKP_Reflections::enabled()) : ?>
+							<label class="pkp-check pkp-site-publish"><input type="checkbox" name="site_publish" value="1" <?php checked($site_publish); ?>> Publier dans « Réflexions » sur le site</label>
+						<?php endif; ?>
 					</section>
 
 					<section class="pkp-meta-card">
@@ -1413,6 +1439,7 @@ final class PKP_Admin {
 			'reseaux' => 'Réseaux',
 			'traduction' => 'Traduction',
 			'planification' => 'Planification',
+			'reflexions' => 'Réflexions',
 			'api' => 'API & mail',
 			'backup' => 'Backup',
 			'journal' => 'Journal',
@@ -1565,6 +1592,41 @@ final class PKP_Admin {
 					</table>
 					<p><button type="submit" class="button button-primary">Enregistrer</button></p>
 					<p class="description">Prochain créneau calculé : <strong><?php echo is_wp_error($next) ? 'aucun' : esc_html($next['date'] . ' à ' . $next['time']); ?></strong></p>
+				</form>
+
+			<?php elseif ($tab === 'reflexions') : ?>
+				<h2>Section « Réflexions » sur le site</h2>
+				<p>Publie automatiquement les punchlines publiées (sauf case décochée dans leur édition) dans une section publique séparée des articles d’outils.</p>
+				<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" class="pkp-settings-form">
+					<?php wp_nonce_field('pkp_settings'); ?>
+					<input type="hidden" name="action" value="pkp_settings">
+					<input type="hidden" name="tab" value="reflexions">
+					<p><label class="pkp-check"><input type="checkbox" name="pkp[site_reflections_enabled]" value="1" <?php checked(1, (int) PKP_Store::effective('site_reflections_enabled')); ?>> Activer la section publique « Réflexions »</label></p>
+					<?php $reflections_archive = get_post_type_archive_link(PKP_Reflections::CPT); ?>
+					<?php if ($reflections_archive) : ?>
+						<p class="description">Archive : <a href="<?php echo esc_url($reflections_archive); ?>" target="_blank" rel="noopener"><?php echo esc_html($reflections_archive); ?></a></p>
+					<?php else : ?>
+						<p class="description">Archive : <code><?php echo esc_html(home_url('/reflexions/')); ?></code> (active-la et resynchronise si nécessaire).</p>
+					<?php endif; ?>
+					<p><button type="submit" class="button button-primary">Enregistrer</button></p>
+				</form>
+
+				<h2>Synchronisation</h2>
+				<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">
+					<?php wp_nonce_field('pkp_settings'); ?>
+					<input type="hidden" name="action" value="pkp_settings">
+					<input type="hidden" name="tab" value="reflexions">
+					<p class="description">Crée ou met à jour la page publique de chaque punchline publiée (texte FR, version EN, image, liens LinkedIn/X).</p>
+					<button type="submit" class="button" name="pkp_do" value="sync_reflections">Resynchroniser les réflexions</button>
+				</form>
+
+				<h2>Réversibilité</h2>
+				<p>Décocher « Activer » masque immédiatement l’archive <code>/reflexions/</code>, les pages, le lien de menu, le flux RSS et le sitemap, sans supprimer les données. Pour tout nettoyer définitivement (pages Réflexions, marqueurs sur les punchlines, option) :</p>
+				<form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>" onsubmit="return confirm('Supprimer définitivement toutes les pages Réflexions et les marqueurs sur les punchlines ?');">
+					<?php wp_nonce_field('pkp_settings'); ?>
+					<input type="hidden" name="action" value="pkp_settings">
+					<input type="hidden" name="tab" value="reflexions">
+					<button type="submit" class="button pkp-danger" name="pkp_do" value="purge_reflections">Supprimer la section et les marqueurs</button>
 				</form>
 
 			<?php elseif ($tab === 'api') : ?>

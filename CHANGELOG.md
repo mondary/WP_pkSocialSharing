@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026.12.34] - 2026-12-15
+
+### Fixed
+- Réflexions : purge du cache LiteSpeed lors de la synchronisation, de la suppression et des changements de réglages.
+
+## [2026.12.33] - 2026-12-15
+
+### Fixed
+- Réflexions : métadonnées de l’archive `/reflexions/` (description et URL canonique) transmises à Slim SEO ; doublon de lien RSS retiré.
+
+## [2026.12.32] - 2026-12-15
+
+### Added
+- PK Punchline Sharing : section publique « Réflexions » sur le site (`/reflexions/`), séparée des articles d’outils : archive, pages uniques, version EN repliable, image, liens LinkedIn/X, RSS et sitemap. Case « Publier dans Réflexions » par punchline, onglet Réglages → Réflexions avec activation, resynchronisation et purge complète (réversibilité sans débris).
+
 ## [2026.12.31] - 2026-12-15
 
 ### Changed
