@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026.12.37] - 2026-12-15
+
+### Fixed
+- Réflexions : suppression du canonical WordPress en double sur les pages uniques (balise dédiée conservée).
+
+## [2026.12.36] - 2026-12-15
+
+### Fixed
+- Réflexions : balises SEO dédiées (description, canonical, Open Graph, Twitter, JSON-LD) sur l’archive et les pages uniques, sans modifier les métas du reste du site.
+
+## [2026.12.35] - 2026-12-15
+
+### Fixed
+- Réflexions : détection de l’archive `/reflexions/` par son chemin pour appliquer description et URL canonique Slim SEO.
+
 ## [2026.12.34] - 2026-12-15
 
 ### Fixed

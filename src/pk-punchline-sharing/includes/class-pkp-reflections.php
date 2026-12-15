@@ -31,8 +31,8 @@ final class PKP_Reflections {
 		add_filter('template_include', [__CLASS__, 'template_include']);
 		add_action('wp_enqueue_scripts', [__CLASS__, 'enqueue_assets']);
 		add_filter('wp_nav_menu_items', [__CLASS__, 'menu_items'], 10, 2);
-		add_filter('slim_seo_meta_description', [__CLASS__, 'filter_meta_description'], 10, 2);
-		add_filter('slim_seo_canonical_url', [__CLASS__, 'filter_canonical_url'], 10, 2);
+		add_action('wp', [__CLASS__, 'prepare_head']);
+		add_action('wp_head', [__CLASS__, 'output_head'], 2);
 		add_action('pre_get_posts', [__CLASS__, 'archive_query']);
 		add_action('transition_post_status', [__CLASS__, 'on_transition'], 20, 3);
 		add_action('post_updated', [__CLASS__, 'on_post_updated'], 20, 3);
@@ -160,21 +160,92 @@ final class PKP_Reflections {
 		return $items;
 	}
 
-	public static function filter_meta_description($description, $object_id) {
-		if (self::enabled() && is_post_type_archive(self::CPT)) {
-			return 'Notes et analyses sur l’IA, le logiciel, le SaaS et ce qui change vraiment.';
-		}
-		return $description;
+	private static function is_reflections_page(): bool {
+		return self::enabled() && (is_post_type_archive(self::CPT) || is_singular(self::CPT));
 	}
 
-	public static function filter_canonical_url($url, $object_id) {
-		if (self::enabled() && is_post_type_archive(self::CPT)) {
-			$archive = get_post_type_archive_link(self::CPT);
-			if ($archive) {
-				return $archive;
+	/**
+	 * Prend la main sur les balises SEO des pages Réflexions (au lieu des métas
+	 * génériques du mu-plugin PK SEO Head / Slim SEO), sans toucher au reste du site.
+	 */
+	public static function prepare_head(): void {
+		if (!self::is_reflections_page()) {
+			return;
+		}
+		remove_action('wp_head', 'pkseo_head', 1);
+		remove_action('wp_head', 'rel_canonical');
+		remove_all_actions('slim_seo_head');
+	}
+
+	public static function output_head(): void {
+		if (!self::is_reflections_page()) {
+			return;
+		}
+		$site_name = get_bloginfo('name');
+		$is_single = is_singular(self::CPT);
+		$description = 'Notes et analyses sur l’IA, le logiciel, le SaaS et ce qui change vraiment.';
+		$url = (string) get_post_type_archive_link(self::CPT);
+		$image = '';
+		$type = 'website';
+		$schema = [
+			'@context' => 'https://schema.org',
+			'@type' => 'CollectionPage',
+			'name' => 'Réflexions',
+			'description' => $description,
+			'url' => $url,
+		];
+		if ($is_single) {
+			$id = (int) get_queried_object_id();
+			$title = get_the_title($id);
+			$excerpt = get_the_excerpt($id);
+			if ($excerpt === '') {
+				$excerpt = wp_strip_all_tags((string) get_post_field('post_content', $id));
+			}
+			$description = wp_strip_all_tags((string) $excerpt);
+			if (function_exists('mb_substr')) {
+				$description = mb_substr($description, 0, 160);
+			} else {
+				$description = substr($description, 0, 160);
+			}
+			$url = (string) get_permalink($id);
+			$type = 'article';
+			if (has_post_thumbnail($id)) {
+				$image = (string) wp_get_attachment_image_url(get_post_thumbnail_id($id), 'large');
+			}
+			$schema = [
+				'@context' => 'https://schema.org',
+				'@type' => 'BlogPosting',
+				'headline' => $title,
+				'description' => $description,
+				'url' => $url,
+				'datePublished' => get_the_date('c', $id),
+				'dateModified' => get_the_modified_date('c', $id),
+				'author' => ['@type' => 'Person', 'name' => $site_name],
+				'publisher' => ['@type' => 'Person', 'name' => $site_name],
+			];
+			if ($image !== '') {
+				$schema['image'] = [$image];
 			}
 		}
-		return $url;
+		$og_title = wp_get_document_title();
+		echo '<meta name="description" content="' . esc_attr($description) . '" />' . "\n";
+		echo '<link rel="canonical" href="' . esc_url($url) . '" />' . "\n";
+		echo '<meta property="og:site_name" content="' . esc_attr($site_name) . '" />' . "\n";
+		echo '<meta property="og:type" content="' . esc_attr($type) . '" />' . "\n";
+		echo '<meta property="og:title" content="' . esc_attr($og_title) . '" />' . "\n";
+		echo '<meta property="og:description" content="' . esc_attr($description) . '" />' . "\n";
+		echo '<meta property="og:url" content="' . esc_url($url) . '" />' . "\n";
+		if ($image !== '') {
+			echo '<meta property="og:image" content="' . esc_url($image) . '" />' . "\n";
+		}
+		echo '<meta property="og:locale" content="' . esc_attr(get_locale()) . '" />' . "\n";
+		echo '<meta name="twitter:card" content="summary_large_image" />' . "\n";
+		echo '<meta name="twitter:title" content="' . esc_attr($og_title) . '" />' . "\n";
+		echo '<meta name="twitter:description" content="' . esc_attr($description) . '" />' . "\n";
+		if ($image !== '') {
+			echo '<meta name="twitter:image" content="' . esc_url($image) . '" />' . "\n";
+		}
+		echo '<script type="application/ld+json">' . wp_json_encode($schema) . '</script>' . "\n";
 	}
 
 	public static function site_publish_enabled(int $punchline_id): bool {
