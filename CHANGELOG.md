@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.26] - 2026-12-15
+
+### Fixed
+- PK Punchline Sharing : le découpage des threads X suit désormais les paragraphes et les phrases entières au lieu de couper au milieu d’une phrase ; l’aperçu admin et la publication utilisent le même algorithme.
+- Mailbot PK Punchline : la réponse mail d’un thread X inclut le découpage proposé tweet par tweet (paragraphes entiers, phrases non coupées).
+
 ## [2026.12.25] - 2026-12-15
 
 ### Added

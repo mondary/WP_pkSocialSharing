@@ -834,7 +834,7 @@ final class PKP_Admin {
 		if ($en === '') {
 			$x_note = 'La version EN sera traduite automatiquement à la publication.';
 		} elseif ($x_thread_count > 1) {
-			$x_note = 'Le texte sera publié en thread de ' . $x_thread_count . ' tweets. Un post long Premium via l’API X n’est pas garanti ; les crédits API restent nécessaires.';
+			$x_note = 'Le texte sera publié en thread de ' . $x_thread_count . ' tweets (découpage par paragraphes, sans couper les phrases). Un post long Premium via l’API X n’est pas garanti ; les crédits API restent nécessaires.';
 		}
 		$published = $post && $post->post_status === 'publish';
 		$x_published = $published && $x_status === 'ok';
@@ -1061,33 +1061,127 @@ final class PKP_Admin {
 			var originalImage = liImg ? liImg.getAttribute('src') : '';
 			var objectUrl = null;
 
-			function splitThread(text) {
-				var limit = 280;
-				var target = 250;
-				var clean = String(text || '').trim();
-				if (!clean) return [];
-				if (clean.length <= limit) return [clean];
-				var tokens = clean.split(/(\s+)/);
-				var chunks = [];
+			function weightedLength(value) {
+				var str = String(value || '');
+				var chars = Array.from ? Array.from(str) : str.split('');
+				var total = 0;
+				for (var i = 0; i < chars.length; i++) {
+					var cp = chars[i].codePointAt(0);
+					if ((cp >= 0 && cp <= 4351) || (cp >= 8192 && cp <= 8205) || (cp >= 8208 && cp <= 8223) || (cp >= 8242 && cp <= 8247)) {
+						total += 1;
+					} else {
+						total += 2;
+					}
+				}
+				return total;
+			}
+			function pushThreadUnit(units, state, text, paraIdx) {
+				text = String(text || '').trim();
+				if (!text) return;
+				var sep = '';
+				if (units.length) sep = (state.prevPara === paraIdx) ? ' ' : '\n\n';
+				units.push({ text: text, sep: sep });
+				state.prevPara = paraIdx;
+			}
+			function splitLongThreadUnit(text, bodyLimit) {
+				var words = String(text || '').trim().split(/\s+/).filter(Boolean);
+				var fragments = [];
 				var current = '';
-				tokens.forEach(function (token) {
-					if (!token) return;
-					var candidate = current + token;
-					if (current && candidate.trim().length > target) {
-						chunks.push(current.trim());
-						current = token.replace(/^\s+/, '');
+				words.forEach(function (word) {
+					if (weightedLength(word) > bodyLimit) {
+						if (current) {
+							fragments.push(current);
+							current = '';
+						}
+						var piece = '';
+						(Array.from ? Array.from(word) : word.split('')).forEach(function (ch) {
+							if (piece && weightedLength(piece + ch) > bodyLimit) {
+								fragments.push(piece);
+								piece = ch;
+							} else {
+								piece += ch;
+							}
+						});
+						if (piece) fragments.push(piece);
+						return;
+					}
+					var candidate = current ? current + ' ' + word : word;
+					if (current && weightedLength(candidate) > bodyLimit) {
+						fragments.push(current);
+						current = word;
 					} else {
 						current = candidate;
 					}
 				});
-				if (current.trim()) chunks.push(current.trim());
+				if (current) fragments.push(current);
+				return fragments.length ? fragments : [text];
+			}
+			function packThread(text, bodyLimit) {
+				var paragraphs = text.split(/\n\s*\n+/).map(function (paragraph) {
+					return paragraph.trim();
+				}).filter(Boolean);
+				var units = [];
+				var state = { prevPara: null };
+				var paraIdx = 0;
+				paragraphs.forEach(function (paragraph) {
+					paraIdx++;
+					if (weightedLength(paragraph) <= bodyLimit) {
+						pushThreadUnit(units, state, paragraph, paraIdx);
+						return;
+					}
+					var normalized = paragraph.replace(/\s+/g, ' ').trim();
+					var split = normalized.replace(/([.!?…]+(?:["»”’')\]]+)?)\s+/g, '$1\n');
+					split.split('\n').forEach(function (rawSentence) {
+						var sentence = rawSentence.trim();
+						if (!sentence) return;
+						if (weightedLength(sentence) <= bodyLimit) {
+							pushThreadUnit(units, state, sentence, paraIdx);
+							return;
+						}
+						splitLongThreadUnit(sentence, bodyLimit).forEach(function (fragment) {
+							pushThreadUnit(units, state, fragment, paraIdx);
+						});
+					});
+				});
+				if (!units.length) return [text];
+				var chunks = [];
+				var current = '';
+				units.forEach(function (unit) {
+					if (!current) {
+						current = unit.text;
+						return;
+					}
+					var candidate = current + unit.sep + unit.text;
+					if (weightedLength(candidate) <= bodyLimit) {
+						current = candidate;
+					} else {
+						chunks.push(current);
+						current = unit.text;
+					}
+				});
+				if (current.trim()) chunks.push(current);
+				return chunks;
+			}
+			function splitThread(text) {
+				var limit = 280;
+				var clean = String(text || '').replace(/\r\n?/g, '\n').trim();
+				if (!clean) return [];
+				if (weightedLength(clean) <= limit) return [clean];
+				var reserve = 6;
+				var chunks = [];
+				for (var attempt = 0; attempt < 4; attempt++) {
+					var bodyLimit = Math.max(1, limit - reserve);
+					chunks = packThread(clean, bodyLimit);
+					var count = chunks.length;
+					if (count <= 1) break;
+					var needed = (' (' + count + '/' + count + ')').length;
+					if (needed <= reserve) break;
+					reserve = needed;
+				}
+				if (!chunks.length) return [clean];
 				var n = chunks.length;
 				return chunks.map(function (chunk, i) {
-					var suffix = ' (' + (i + 1) + '/' + n + ')';
-					while ((chunk + suffix).length > limit && chunk.indexOf(' ') !== -1) {
-						chunk = chunk.replace(/\s+\S+$/, '');
-					}
-					return chunk + suffix;
+					return chunk.replace(/\s+$/, '') + ' (' + (i + 1) + '/' + n + ')';
 				});
 			}
 
@@ -1133,7 +1227,7 @@ final class PKP_Admin {
 					if (!enValue) {
 						xNote.textContent = 'La version EN sera traduite automatiquement à la publication.';
 					} else if (chunks.length > 1) {
-						xNote.textContent = 'Le texte sera publié en thread de ' + chunks.length + ' tweets. Un post long Premium via l’API X n’est pas garanti ; les crédits API restent nécessaires.';
+						xNote.textContent = 'Le texte sera publié en thread de ' + chunks.length + ' tweets (découpage par paragraphes, sans couper les phrases). Un post long Premium via l’API X n’est pas garanti ; les crédits API restent nécessaires.';
 					} else {
 						xNote.textContent = '';
 					}

@@ -600,6 +600,15 @@ def build_reply(job, result, error=""):
         lines.append(f"X : thread de {thread_count} tweets (ou post long si X Premium)")
     else:
         lines.append("X : anglais" + (" (traduction automatique)" if not text_en else ""))
+    thread_chunks = result.get("x_thread") or []
+    if thread_count > 1 and isinstance(thread_chunks, list) and thread_chunks:
+        lines.append("")
+        lines.append("Découpage proposé pour X (paragraphes entiers, phrases non coupées) :")
+        for index, chunk in enumerate(thread_chunks):
+            lines.append("")
+            lines.append(f"--- Tweet {index + 1}/{len(thread_chunks)} ---")
+            lines.append(str(chunk))
+        lines.append("")
     image_id = int(result.get("image_id", 0) or 0)
     image_url = result.get("image_url", "") or job.get("image_url", "")
     if image_id > 0 or image_url:

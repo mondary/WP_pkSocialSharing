@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.16
+Stable tag: 2026.12.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,6 +68,7 @@ sert de back-office de planification et de suivi.
 
 * Champ EN ≤ 280 caractères : un tweet unique.
 * Champ EN > 280 caractères : thread numéroté, avec l’image sur le premier tweet.
+* Le découpage du thread suit les paragraphes (séparés par une ligne vide) et ne coupe jamais une phrase en plein milieu ; un paragraphe trop long est réparti par phrases entières.
 * La traduction complète conserve les idées et paragraphes au lieu de résumer le texte FR.
 * Si le champ EN reste vide, la traduction automatique à la publication est également complète.
 * L’aperçu X affiche le premier tweet et la liste complète du thread.
@@ -135,8 +136,8 @@ La date du jour est utilisable si le créneau est encore devant.
 Namespace : `pkpunchline/v1`. Authentification : mot de passe d’application
 WordPress avec la capacité `manage_options`.
 
-* `POST /ingest` — crée et programme une punchline.
-* `POST /update` — remplace les textes FR/EN d’une punchline existante sans modifier sa date, son heure ni son image (sauf si `date`/`time` ou une nouvelle image sont fournis).
+* `POST /ingest` — crée et programme une punchline (retourne `x_thread` : découpage X proposé).
+* `POST /update` — remplace les textes FR/EN d’une punchline existante sans modifier sa date, son heure ni son image (sauf si `date`/`time` ou une nouvelle image sont fournis ; retourne aussi `x_thread`).
 * `GET /calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` — liste les punchlines.
 * `GET /status` — état des réseaux, traduction, prochain créneau, compteurs.
 * `POST /cron` — force la publication des punchlines dues et les relances.
@@ -189,6 +190,9 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.17 =
+* Thread X : découpage par paragraphes et par phrases entières (plus de coupure en plein milieu d’une phrase), identique dans l’aperçu admin et à la publication ; les réponses REST `/ingest` et `/update` exposent le découpage proposé `x_thread`.
 
 = 2026.12.16 =
 * Duplication d’une punchline existante en copie programmée au prochain créneau libre, avec choix des réseaux (LinkedIn, X ou les deux). Depuis « Dernières publiées », les réseaux déjà publiés sont décochés par défaut (ex. « Dupliquer X »). Un réseau non retenu est marqué « Désactivé » et ignoré à la publication.

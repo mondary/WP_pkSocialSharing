@@ -144,10 +144,8 @@ final class PKP_REST {
 			}
 			$image_id = (int) $sideload;
 		}
-		$x_thread_count = 1;
-		if ($text_en !== '') {
-			$x_thread_count = max(1, count(PKP_X::split_thread($text_en)));
-		}
+		$x_chunks = $text_en !== '' ? PKP_X::split_thread($text_en) : [];
+		$x_thread_count = $x_chunks ? count($x_chunks) : 1;
 
 		if ($dry_run) {
 			$slot = PKP_Scheduler::next_free_slot();
@@ -196,6 +194,7 @@ final class PKP_REST {
 			'image_id' => (int) ($res['image_id'] ?? PKP_CPT::image_id($id)),
 			'image_url' => (string) ($res['image_url'] ?? PKP_CPT::image_url($id)),
 			'x_thread_count' => $x_thread_count,
+			'x_thread' => $x_chunks,
 			'dry_run' => (int) PKP_Store::effective('dry_run') === 1,
 			'edit_url' => self::edit_url($id),
 			'calendar_url' => admin_url('admin.php?page=pk-punchline'),
@@ -284,6 +283,7 @@ final class PKP_REST {
 		PKP_Store::log('Punchline #' . $id . ' modifiée (' . ($source !== '' ? $source : 'email') . ($subject !== '' ? ' — ' . $subject : '') . ').');
 		$text_en_out = PKP_CPT::en($id);
 		$image_id_out = PKP_CPT::image_id($id);
+		$x_chunks = $text_en_out !== '' ? PKP_X::split_thread($text_en_out) : [];
 		return new WP_REST_Response([
 			'ok' => true,
 			'updated' => true,
@@ -295,7 +295,8 @@ final class PKP_REST {
 			'text_en' => $text_en_out,
 			'image_id' => $image_id_out,
 			'image_url' => $image_id_out > 0 ? PKP_CPT::image_url($id) : '',
-			'x_thread_count' => $text_en_out !== '' ? max(1, count(PKP_X::split_thread($text_en_out))) : 1,
+			'x_thread_count' => $x_chunks ? count($x_chunks) : 1,
+			'x_thread' => $x_chunks,
 			'dry_run' => (int) PKP_Store::effective('dry_run') === 1,
 			'edit_url' => self::edit_url($id),
 			'calendar_url' => admin_url('admin.php?page=pk-punchline'),

@@ -7,7 +7,8 @@ Ce bot tourne sur le serveur **pkcli** et poll la boîte
 2. extrait la punchline FR (et éventuellement EN), ou détecte une demande
    `MODIFICATION ... ID n` pour mettre à jour une punchline existante ;
 3. appelle le plugin WordPress **PK Punchline Sharing** (`/ingest` ou `/update`) ;
-4. répond dans le fil avec la date programmée et les liens ;
+4. répond dans le fil avec la date programmée, les liens et, pour un thread X,
+   le découpage proposé (paragraphes entiers, sans couper les phrases) ;
 5. déplace le mail dans `INBOX.Publies` ;
 6. appelle `POST /cron` pour publier les punchlines dues.
 
@@ -161,6 +162,10 @@ The best way to predict the future is to write it.
 Sans `DATE`, le plugin choisit le prochain créneau libre (10:00 → 14:00,
 un seul post par jour). Sans `EN`, la traduction est faite au moment de la
 publication X.
+
+Quand la version EN dépasse un tweet, le plugin découpe le thread par
+paragraphes (séparés par une ligne vide) et par phrases entières ; la réponse
+du bot inclut ce découpage proposé pour relecture.
 
 ## Images
 

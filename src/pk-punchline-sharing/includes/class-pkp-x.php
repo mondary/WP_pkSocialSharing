@@ -185,14 +185,16 @@ final class PKP_X {
 
 	/**
 	 * Découpe un texte en tweets numérotés ≤ limite (par défaut 280).
-	 * Le premier tweet contient le début ; chaque tweet reçoit « (i/n) ».
+	 * Le découpage suit les paragraphes (séparés par une ligne vide) et ne
+	 * coupe jamais une phrase en plein milieu ; un paragraphe trop long est
+	 * réparti par phrases entières.
 	 *
 	 * @param string $text
 	 * @param int    $limit 0 = réglage x_max_chars.
 	 * @return string[]
 	 */
 	public static function split_thread(string $text, int $limit = 0): array {
-		$text = trim($text);
+		$text = trim(str_replace(["\r\n", "\r"], "\n", $text));
 		if ($text === '') {
 			return [];
 		}
@@ -206,55 +208,158 @@ final class PKP_X {
 			return [$text];
 		}
 
-		$target = max(80, $limit - 30);
-		$tokens = preg_split('/(\s+)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
-		if (!is_array($tokens)) {
-			$tokens = [$text];
+		$reserve = 6;
+		$chunks = [];
+		for ($attempt = 0; $attempt < 4; $attempt++) {
+			$body_limit = max(1, $limit - $reserve);
+			$chunks = self::pack_thread($text, $body_limit);
+			$n = count($chunks);
+			if ($n <= 1) {
+				break;
+			}
+			$needed = strlen(' (' . $n . '/' . $n . ')');
+			if ($needed <= $reserve) {
+				break;
+			}
+			$reserve = $needed;
+		}
+		if (!$chunks) {
+			return [$text];
+		}
+		$n = count($chunks);
+		foreach ($chunks as $i => &$chunk) {
+			$chunk = rtrim($chunk) . ' (' . ($i + 1) . '/' . $n . ')';
+		}
+		unset($chunk);
+		return array_values($chunks);
+	}
+
+	/**
+	 * Assemble les tweets (sans suffixe) en respectant paragraphes et phrases.
+	 *
+	 * @return string[]
+	 */
+	private static function pack_thread(string $text, int $body_limit): array {
+		$paragraphs = preg_split('/\n\s*\n+/u', $text);
+		if (!is_array($paragraphs)) {
+			$paragraphs = [$text];
+		}
+		$units = [];
+		$prev_para = null;
+		$para_idx = 0;
+		foreach ($paragraphs as $paragraph) {
+			$paragraph = trim((string) $paragraph);
+			if ($paragraph === '') {
+				continue;
+			}
+			$para_idx++;
+			if (self::weighted_length($paragraph) <= $body_limit) {
+				self::push_thread_unit($units, $prev_para, $paragraph, $para_idx);
+				continue;
+			}
+			$normalized = preg_replace('/\s+/u', ' ', $paragraph) ?? $paragraph;
+			$normalized = trim($normalized);
+			$split = preg_replace('/([.!?…]+(?:["»”’\'\)\]]+)?)\s+/u', "$1\n", $normalized) ?? $normalized;
+			$sentences = array_map('trim', explode("\n", $split));
+			foreach ($sentences as $sentence) {
+				if ($sentence === '') {
+					continue;
+				}
+				if (self::weighted_length($sentence) <= $body_limit) {
+					self::push_thread_unit($units, $prev_para, $sentence, $para_idx);
+					continue;
+				}
+				foreach (self::split_long_thread_unit($sentence, $body_limit) as $fragment) {
+					self::push_thread_unit($units, $prev_para, $fragment, $para_idx);
+				}
+			}
+		}
+		if (!$units) {
+			return [$text];
 		}
 		$chunks = [];
 		$current = '';
-		foreach ($tokens as $token) {
-			if ($token === '') {
+		foreach ($units as $unit) {
+			if ($current === '') {
+				$current = $unit['text'];
 				continue;
 			}
-			$candidate = $current . $token;
-			if ($current !== '' && self::weighted_length(trim($candidate)) > $target) {
-				$chunks[] = trim($current);
-				$current = ltrim($token);
+			$candidate = $current . $unit['sep'] . $unit['text'];
+			if (self::weighted_length($candidate) <= $body_limit) {
+				$current = $candidate;
+			} else {
+				$chunks[] = $current;
+				$current = $unit['text'];
+			}
+		}
+		if (trim($current) !== '') {
+			$chunks[] = $current;
+		}
+		return $chunks;
+	}
+
+	private static function push_thread_unit(array &$units, &$prev_para, string $text, int $para_idx): void {
+		$text = trim($text);
+		if ($text === '') {
+			return;
+		}
+		$sep = '';
+		if (!empty($units)) {
+			$sep = ($prev_para === $para_idx) ? ' ' : "\n\n";
+		}
+		$units[] = ['text' => $text, 'sep' => $sep];
+		$prev_para = $para_idx;
+	}
+
+	/**
+	 * Cas limite : une phrase (ou un mot/URL) dépasse à elle seule la limite.
+	 * On coupe alors aux espaces, puis en dernier recours par caractères.
+	 *
+	 * @return string[]
+	 */
+	private static function split_long_thread_unit(string $text, int $body_limit): array {
+		$words = preg_split('/\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+		if (!is_array($words)) {
+			$words = [$text];
+		}
+		$fragments = [];
+		$current = '';
+		foreach ($words as $word) {
+			if (self::weighted_length($word) > $body_limit) {
+				if ($current !== '') {
+					$fragments[] = $current;
+					$current = '';
+				}
+				$piece = '';
+				$chars = preg_split('//u', $word, -1, PREG_SPLIT_NO_EMPTY);
+				if (!is_array($chars)) {
+					$chars = [$word];
+				}
+				foreach ($chars as $char) {
+					if ($piece !== '' && self::weighted_length($piece . $char) > $body_limit) {
+						$fragments[] = $piece;
+						$piece = $char;
+					} else {
+						$piece .= $char;
+					}
+				}
+				if ($piece !== '') {
+					$fragments[] = $piece;
+				}
+				continue;
+			}
+			$candidate = $current === '' ? $word : $current . ' ' . $word;
+			if ($current !== '' && self::weighted_length($candidate) > $body_limit) {
+				$fragments[] = $current;
+				$current = $word;
 			} else {
 				$current = $candidate;
 			}
 		}
-		if (trim($current) !== '') {
-			$chunks[] = trim($current);
+		if ($current !== '') {
+			$fragments[] = $current;
 		}
-
-		// Découpe dure des mots/URL exceptionnellement longs.
-		$final = [];
-		foreach ($chunks as $chunk) {
-			while (self::weighted_length($chunk) > $target) {
-				$cut = function_exists('mb_substr') ? mb_substr($chunk, 0, $target) : substr($chunk, 0, $target);
-				$final[] = trim($cut);
-				$chunk = function_exists('mb_substr') ? mb_substr($chunk, $target) : substr($chunk, $target);
-				$chunk = trim($chunk);
-			}
-			if ($chunk !== '') {
-				$final[] = $chunk;
-			}
-		}
-		$chunks = $final ?: [$text];
-		$n = count($chunks);
-		foreach ($chunks as $i => &$chunk) {
-			$suffix = ' (' . ($i + 1) . '/' . $n . ')';
-			while (self::weighted_length($chunk . $suffix) > $limit && strpos($chunk, ' ') !== false) {
-				$chunk = preg_replace('/\s+\S+$/u', '', $chunk);
-			}
-			$chunk = rtrim($chunk) . $suffix;
-		}
-		unset($chunk);
-		return array_values(array_filter($chunks, static function ($chunk) {
-			return trim((string) $chunk) !== '';
-		}));
+		return $fragments ?: [$text];
 	}
 
 	/**
