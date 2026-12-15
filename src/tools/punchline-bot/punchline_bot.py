@@ -381,6 +381,25 @@ def detect_modification_target(text):
     return 0
 
 
+def detect_retry_command(text):
+    """Retourne (target_id, network) si le mail est une commande RELANCER / RETRY."""
+    preamble = modification_preamble(text)
+    match = re.search(
+        r"(?:^|\n)\s*(?:(?:peux[- ]tu|merci\s+de|il\s+faut)\s+)?(?:relancer|relance|retry)\b[^\n]*",
+        preamble,
+        re.I,
+    )
+    if not match:
+        return None
+    line = match.group(0)
+    id_match = re.search(r"\b(\d{1,12})\b", line)
+    target = int(id_match.group(1)) if id_match else 0
+    has_li = bool(re.search(r"\blinkedin\b", line, re.I))
+    has_x = bool(re.search(r"(?<![A-Za-z])x(?![A-Za-z])|\btwitter\b", line, re.I))
+    network = "linkedin" if has_li and not has_x else ("x" if has_x and not has_li else "")
+    return target, network
+
+
 def strip_modification_preamble(text, target_id):
     """Sans labels FR/EN, retire le bloc d'instruction de modification en tête."""
     if target_id <= 0:
@@ -424,29 +443,38 @@ def parse_mail(raw, conf):
                 image_url = url
                 break
 
-    mod_requested = is_modification_request(body)
-    target_id = detect_modification_target(body) if mod_requested else 0
-    directives = parse_directives(body)
-    if directives:
-        fr = directives.get("fr", "").strip()
-        en = directives.get("en", "").strip()
-        date = normalize_date(directives.get("date", ""))
-        hour = normalize_hour(directives.get("hour", ""))
+    retry_info = detect_retry_command(body)
+    if retry_info is not None:
+        target_id, retry_network = retry_info
+        fr, en, date, hour = "", "", "", ""
+        action = "retry"
     else:
-        body_for_text = strip_modification_preamble(body, target_id)
-        fr, en = split_fr_en(body_for_text)
-        date, hour = "", ""
-        if not fr:
-            fr = re.sub(r"^(?:re|fwd|tr)\s*:\s*", "", subject, flags=re.I).strip()
-    fr = strip_markdown(fr)
-    en = strip_markdown(en)
+        retry_network = ""
+        mod_requested = is_modification_request(body)
+        target_id = detect_modification_target(body) if mod_requested else 0
+        directives = parse_directives(body)
+        if directives:
+            fr = directives.get("fr", "").strip()
+            en = directives.get("en", "").strip()
+            date = normalize_date(directives.get("date", ""))
+            hour = normalize_hour(directives.get("hour", ""))
+        else:
+            body_for_text = strip_modification_preamble(body, target_id)
+            fr, en = split_fr_en(body_for_text)
+            date, hour = "", ""
+            if not fr:
+                fr = re.sub(r"^(?:re|fwd|tr)\s*:\s*", "", subject, flags=re.I).strip()
+        fr = strip_markdown(fr)
+        en = strip_markdown(en)
+        action = "update" if mod_requested else "create"
 
     return {
         "from": from_addr,
         "subject": subject or "(sans objet)",
         "message_id": message_id,
-        "action": "update" if mod_requested else "create",
+        "action": action,
         "target_id": target_id,
+        "network": retry_network,
         "text_fr": fr,
         "text_en": en,
         "date": date,
@@ -590,9 +618,13 @@ def build_reply(job, result, error=""):
     msg["Message-ID"] = make_msgid(domain="pouark.com")
 
     if error:
-        action_label = "modifiée" if job.get("action") == "update" else "programmée"
+        if job.get("action") == "retry":
+            headline = "La relance n’a pas pu être effectuée."
+        else:
+            action_label = "modifiée" if job.get("action") == "update" else "programmée"
+            headline = f"La punchline n’a pas pu être {action_label}."
         msg.set_content(
-            f"La punchline n’a pas pu être {action_label}.\n\n"
+            f"{headline}\n\n"
             f"Erreur : {error}\n\n"
             "Corrige le mail puis renvoie-le. Le message d’origine est conservé dans la boîte.\n"
         )
@@ -657,25 +689,22 @@ def build_reply(job, result, error=""):
     return msg
 
 
-def send_reply(conf, job, result, error=""):
+def send_email_message(conf, msg, success_log):
     host = conf.get("SMTP_HOST", "").strip()
     port = int(conf.get("SMTP_PORT", "465"))
     user = conf.get("SMTP_USER", "").strip() or conf.get("BOT_ADDRESS", "").strip()
     password = conf.get("MAIL_PASSWORD", "").strip()
-    bot_address = conf.get("BOT_ADDRESS", "").strip()
-    if not host or not user or not password or not bot_address:
-        log("WARN SMTP non configuré, réponse non envoyée")
+    if not host or not user or not password:
+        log("WARN SMTP non configuré, message non envoyé")
         return False
-    job["_bot_address"] = bot_address
-    msg = build_reply(job, result, error)
     context = ssl.create_default_context()
     try:
         with smtplib.SMTP_SSL(host, port, timeout=30, context=context) as smtp:
             smtp.login(user, password)
             smtp.send_message(msg)
-        log(f"Réponse envoyée à {job.get('from')}")
+        log(success_log)
     except Exception as exc:
-        log(f"ERROR SMTP réponse: {exc}")
+        log(f"ERROR SMTP: {exc}")
         return False
 
     # Copie dans le dossier IMAP pour garder le fil visible au webmail.
@@ -693,6 +722,160 @@ def send_reply(conf, job, result, error=""):
     except Exception as exc:
         log(f"WARN copie réponse IMAP: {exc}")
     return True
+
+
+def send_reply(conf, job, result, error=""):
+    bot_address = conf.get("BOT_ADDRESS", "").strip()
+    if not bot_address:
+        log("WARN SMTP non configuré, réponse non envoyée")
+        return False
+    job["_bot_address"] = bot_address
+    msg = build_reply(job, result, error)
+    return send_email_message(conf, msg, f"Réponse envoyée à {job.get('from')}")
+
+
+def notification_recipient(conf, note):
+    addr = str(note.get("from") or "").strip()
+    if addr:
+        return addr
+    allowed = [item.strip() for item in conf.get("ALLOWED_SENDERS", "").split(",") if item.strip()]
+    return allowed[0] if allowed else ""
+
+
+def failure_notification_message(conf, note):
+    """Construit la réponse dans le fil du mail d'origine pour signaler un échec."""
+    message_id = str(note.get("message_id") or "").strip()
+    to = notification_recipient(conf, note)
+    bot_address = conf.get("BOT_ADDRESS", "").strip()
+    if not message_id or not to or not bot_address:
+        return None
+    msg = EmailMessage()
+    msg["From"] = bot_address
+    msg["To"] = to
+    msg["Subject"] = "Re: " + (str(note.get("subject") or "").strip() or "punchline")
+    msg["In-Reply-To"] = message_id
+    msg["References"] = message_id
+    msg["Message-ID"] = make_msgid(domain="pouark.com")
+    pid = int(note.get("punchline_id", 0) or 0)
+    labels = {"linkedin": "LinkedIn", "x": "X"}
+    errors = note.get("errors") if isinstance(note.get("errors"), dict) else {}
+    lines = [f"⚠️ Publication incomplète pour la punchline #{pid}."]
+    date = str(note.get("date") or "").strip()
+    hour = str(note.get("time") or "").strip()
+    if date:
+        lines.append(f"Date : {date}" + (f" à {hour}" if hour else ""))
+    lines.append("")
+    for key in ("linkedin", "x"):
+        if key in errors:
+            lines.append(f"{labels[key]} : Échec — {errors[key]}")
+    lines.extend([
+        "",
+        "Pour relancer, réponds simplement à ce mail avec l’une de ces commandes :",
+        f"RELANCER {pid} — relance les réseaux en échec",
+        f"RELANCER {pid} LinkedIn — relance LinkedIn uniquement",
+        f"RELANCER {pid} X — relance X uniquement",
+        "",
+    ])
+    edit_url = str(note.get("edit_url") or "").strip()
+    calendar_url = str(note.get("calendar_url") or "").strip()
+    if edit_url:
+        lines.append(f"Modifier : {edit_url}")
+    if calendar_url:
+        lines.append(f"Calendrier : {calendar_url}")
+    msg.set_content("\n".join(lines))
+    return msg
+
+
+def retry_reply_message(job, result):
+    msg = EmailMessage()
+    msg["From"] = job.get("_bot_address", "")
+    msg["To"] = job.get("from", "")
+    msg["Subject"] = "Re: " + (job.get("subject") or "punchline")
+    if job.get("message_id"):
+        msg["In-Reply-To"] = job["message_id"]
+        msg["References"] = job["message_id"]
+    msg["Message-ID"] = make_msgid(domain="pouark.com")
+    pid = int(result.get("id", job.get("target_id", 0)) or 0)
+    labels = {"linkedin": "LinkedIn", "x": "X"}
+    items = result.get("results")
+    if not isinstance(items, list) or not items:
+        items = []
+        if result.get("network"):
+            items = [{
+                "network": result.get("network"),
+                "status": result.get("status"),
+                "error": result.get("error"),
+                "url": result.get("url"),
+            }]
+    lines = [f"Relance de la punchline #{pid} :", ""]
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        net = str(item.get("network") or "")
+        label = labels.get(net, net)
+        status = str(item.get("status") or "")
+        url = str(item.get("url") or "").strip()
+        error = str(item.get("error") or "").strip()
+        if status == "ok":
+            lines.append(f"{label} : publié ✅" + (f" — {url}" if url else ""))
+        elif status == "disabled":
+            lines.append(f"{label} : désactivé pour cette punchline")
+        else:
+            lines.append(f"{label} : échec ❌" + (f" — {error}" if error else ""))
+    lines.append("")
+    edit_url = str(result.get("edit_url") or "").strip()
+    calendar_url = str(result.get("calendar_url") or "").strip()
+    if edit_url:
+        lines.append(f"Modifier : {edit_url}")
+    if calendar_url:
+        lines.append(f"Calendrier : {calendar_url}")
+    msg.set_content("\n".join(lines))
+    return msg
+
+
+def send_retry_reply(conf, job, result):
+    bot_address = conf.get("BOT_ADDRESS", "").strip()
+    if not bot_address:
+        log("WARN SMTP non configuré, réponse non envoyée")
+        return False
+    job["_bot_address"] = bot_address
+    msg = retry_reply_message(job, result)
+    return send_email_message(conf, msg, f"Réponse de relance envoyée à {job.get('from')}")
+
+
+def process_pending_notifications(conf, dry_run=False):
+    try:
+        res = wp_request(conf, "GET", "/wp-json/pkpunchline/v1/notifications")
+    except Exception as exc:
+        log(f"WARN notifications WordPress: {exc}")
+        return 0
+    items = res.get("notifications") if isinstance(res, dict) else []
+    if not isinstance(items, list) or not items:
+        return 0
+    sent_ids = []
+    sent_count = 0
+    for note in items:
+        if not isinstance(note, dict):
+            continue
+        note_id = str(note.get("id") or "").strip()
+        msg = failure_notification_message(conf, note)
+        if msg is None:
+            if note_id:
+                sent_ids.append(note_id)
+            continue
+        if dry_run:
+            log(f"DRY-RUN notification échec #{note.get('punchline_id')} ({note_id})")
+            continue
+        if send_email_message(conf, msg, f"Notification d’échec envoyée pour #{note.get('punchline_id')}"):
+            sent_count += 1
+            if note_id:
+                sent_ids.append(note_id)
+    if sent_ids and not dry_run:
+        try:
+            wp_request(conf, "POST", "/wp-json/pkpunchline/v1/notifications/ack", {"ids": sent_ids})
+        except Exception as exc:
+            log(f"WARN acquittement notifications WordPress: {exc}")
+    return sent_count
 
 
 # ---------------------------------------------------------------------------
@@ -731,8 +914,15 @@ def process_job(conf, path, dry_run=False):
         shutil_move(path, FAILED)
         log(f"FAILED {path}: {error}")
         return False
+    if action == "retry" and target_id <= 0:
+        error = "Relance demandée mais aucun ID de punchline n’a été trouvé dans le mail. Indique par exemple « RELANCER 50576 » ou « RELANCER 50576 X »."
+        job["last_error"] = error
+        send_reply(conf, job, {}, error)
+        shutil_move(path, FAILED)
+        log(f"FAILED {path}: {error}")
+        return False
 
-    if not job.get("text_fr"):
+    if action != "retry" and not job.get("text_fr"):
         error = "Aucune punchline détectée dans le mail."
         job["last_error"] = error
         send_reply(conf, job, {}, error)
@@ -740,7 +930,7 @@ def process_job(conf, path, dry_run=False):
         log(f"FAILED {path}: {error}")
         return False
 
-    if job.get("image_error"):
+    if action != "retry" and job.get("image_error"):
         error = str(job["image_error"])
         job["last_error"] = error
         send_reply(conf, job, {}, error)
@@ -749,6 +939,23 @@ def process_job(conf, path, dry_run=False):
         return False
 
     try:
+        if action == "retry":
+            retry_payload = {"id": target_id}
+            if job.get("network"):
+                retry_payload["network"] = job.get("network")
+            result = wp_request(conf, "POST", "/wp-json/pkpunchline/v1/retry", retry_payload, dry_run=dry_run)
+            if not result.get("ok"):
+                raise RuntimeError(result.get("error", "Réponse WordPress invalide"))
+            if dry_run:
+                log(f"DRY-RUN RETRY {path}: {json.dumps(result, ensure_ascii=False)}")
+                return False
+            send_retry_reply(conf, job, result)
+            result_path = PROCESSED / (Path(path).stem + ".result.json")
+            result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
+            Path(path).unlink(missing_ok=True)
+            log(f"OK RELANCE {path} -> #{result.get('id')}")
+            return True
+
         image_id = int(job.get("image_id", 0) or 0)
         if image_id <= 0 and job.get("image_path"):
             image_id = wp_upload_media(
@@ -767,6 +974,7 @@ def process_job(conf, path, dry_run=False):
                 "text_fr": job.get("text_fr", ""),
                 "source": "email-modification",
                 "subject": job.get("subject", ""),
+                "from_email": job.get("from", ""),
                 "message_id": job.get("message_id", ""),
             }
             if job.get("text_en"):
@@ -784,6 +992,7 @@ def process_job(conf, path, dry_run=False):
                 "time": job.get("time", ""),
                 "source": "email",
                 "subject": job.get("subject", ""),
+                "from_email": job.get("from", ""),
                 "message_id": job.get("message_id", ""),
                 "image_id": image_id,
                 "image_url": job.get("image_url", "") if image_id <= 0 else "",
@@ -958,6 +1167,7 @@ def run_once(conf, dry_run=False):
     poll(conf)
     processed = process_pending(conf, dry_run=dry_run)
     wp_cron(conf, dry_run=dry_run)
+    process_pending_notifications(conf, dry_run=dry_run)
     return processed
 
 

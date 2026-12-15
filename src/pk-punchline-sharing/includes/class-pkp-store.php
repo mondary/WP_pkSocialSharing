@@ -120,7 +120,57 @@ final class PKP_Store {
 	 */
 	public static function old(): array {
 		$old = get_option(self::OLD_OPTION, []);
-		return is_array($old) ? $old : [];
+		$old = is_array($old) ? $old : [];
+		// Les tokens LinkedIn de PK SocialSharing vivent dans des options dédiées.
+		$token = get_option('pkliap_access_token', null);
+		if ($token !== null && $token !== false && $token !== '') {
+			$old['access_token'] = (string) $token;
+		}
+		$expires = get_option('pkliap_access_token_expires_at', null);
+		if ($expires !== null && $expires !== false) {
+			$old['access_token_expires_at'] = (int) $expires;
+		}
+		$refresh = get_option('pkliap_refresh_token', null);
+		if ($refresh !== null && $refresh !== false && $refresh !== '') {
+			$old['refresh_token'] = (string) $refresh;
+		}
+		$refresh_expires = get_option('pkliap_refresh_token_expires_at', null);
+		if ($refresh_expires !== null && $refresh_expires !== false) {
+			$old['refresh_token_expires_at'] = (int) $refresh_expires;
+		}
+		return $old;
+	}
+
+	/**
+	 * Resynchronise les réglages LinkedIn de PK SocialSharing dans nos options
+	 * locales (utile quand PK SocialSharing a reconnecté le compte).
+	 */
+	public static function sync_linkedin_from_old(): int {
+		$old = self::old();
+		if (!$old) {
+			return 0;
+		}
+		$keys = [
+			'linkedin_access_token' => 'access_token',
+			'linkedin_author_urn' => 'author_urn',
+			'linkedin_visibility' => 'visibility',
+			'linkedin_version' => 'linkedin_version',
+			'linkedin_client_id' => 'client_id',
+			'linkedin_client_secret' => 'client_secret',
+			'linkedin_refresh_token' => 'refresh_token',
+			'linkedin_access_expires_at' => 'access_token_expires_at',
+			'linkedin_refresh_expires_at' => 'refresh_token_expires_at',
+		];
+		$patch = [];
+		foreach ($keys as $new_key => $old_key) {
+			if (array_key_exists($old_key, $old) && $old[$old_key] !== '' && null !== $old[$old_key]) {
+				$patch[$new_key] = $old[$old_key];
+			}
+		}
+		if ($patch) {
+			self::update($patch);
+		}
+		return count($patch);
 	}
 
 	/**

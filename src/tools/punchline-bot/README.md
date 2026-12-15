@@ -4,13 +4,16 @@ Ce bot tourne sur le serveur **pkcli** et poll la boîte
 `punchline@pouark.com` (o2switch). Pour chaque mail autorisé :
 
 1. archive le mail brut ;
-2. extrait la punchline FR (et éventuellement EN), ou détecte une demande
-   `MODIFICATION ... ID n` pour mettre à jour une punchline existante ;
-3. appelle le plugin WordPress **PK Punchline Sharing** (`/ingest` ou `/update`) ;
+2. extrait la punchline FR (et éventuellement EN), détecte une demande
+   `MODIFICATION ... ID n`, ou une commande `RELANCER <ID>` ;
+3. appelle le plugin WordPress **PK Punchline Sharing** (`/ingest`, `/update`
+   ou `/retry`) ;
 4. répond dans le fil avec la date programmée, les liens et, pour un thread X,
    le découpage proposé (paragraphes entiers, sans couper les phrases) ;
 5. déplace le mail dans `INBOX.Publies` ;
-6. appelle `POST /cron` pour publier les punchlines dues.
+6. appelle `POST /cron` pour publier les punchlines dues ;
+7. relève les notifications d’échec (`GET /notifications`) et envoie le
+   feedback dans le fil du mail d’origine, puis les acquitte.
 
 Aucune dépendance Python externe — stdlib uniquement.
 
@@ -170,6 +173,27 @@ publication X.
 Quand la version EN dépasse un tweet, le plugin découpe le thread par
 paragraphes (séparés par une ligne vide) et par phrases entières ; la réponse
 du bot inclut ce découpage proposé pour relecture.
+
+## Échec de publication et relance par mail
+
+Quand une punchline programmée par mail échoue à la publication sur un réseau,
+le plugin met une notification en file. Le bot envoie alors une réponse **dans
+le fil du mail d'origine** :
+
+```
+⚠️ Publication incomplète pour la punchline #50576.
+
+LinkedIn : Échec — ...
+X : Échec — ...
+
+Pour relancer, réponds simplement à ce mail avec l’une de ces commandes :
+RELANCER 50576 — relance les réseaux en échec
+RELANCER 50576 LinkedIn — relance LinkedIn uniquement
+RELANCER 50576 X — relance X uniquement
+```
+
+Le bot reconnaît ces commandes `RELANCER` / `RETRY`, appelle `POST /retry` et
+répond avec le résultat (URL publiée ou nouvelle erreur).
 
 ## Images
 

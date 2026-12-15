@@ -29,6 +29,10 @@ final class PKP_LinkedIn {
 	 * @return string|WP_Error
 	 */
 	public static function test() {
+		$refresh = self::maybe_refresh_token();
+		if (is_wp_error($refresh)) {
+			return $refresh;
+		}
 		$token = trim((string) PKP_Store::effective('linkedin_access_token'));
 		if ($token === '') {
 			return new WP_Error('pkp_li_no_token', 'Token LinkedIn manquant.');
@@ -238,13 +242,23 @@ final class PKP_LinkedIn {
 			return true;
 		}
 
+		// Récupère d'abord un éventuel token plus récent reconnecté dans PK SocialSharing.
+		$before_token = trim((string) PKP_Store::effective('linkedin_access_token'));
+		$synced = PKP_Store::sync_linkedin_from_old();
+		$after_token = trim((string) PKP_Store::effective('linkedin_access_token'));
+		$after_expires = (int) PKP_Store::effective('linkedin_access_expires_at');
+		if ($synced > 0 && $after_token !== '' && $after_token !== $before_token && ($after_expires <= 0 || time() < $after_expires)) {
+			PKP_Store::log('LinkedIn : token synchronisé depuis PK SocialSharing.');
+			return true;
+		}
+
 		$refresh_token = trim((string) PKP_Store::effective('linkedin_refresh_token'));
 		$client_id = trim((string) PKP_Store::effective('linkedin_client_id'));
 		$client_secret = trim((string) PKP_Store::effective('linkedin_client_secret'));
 		$refresh_expires = (int) PKP_Store::effective('linkedin_refresh_expires_at');
 
 		if ($refresh_token === '') {
-			return new WP_Error('pkp_li_no_refresh', 'Token LinkedIn expiré et aucun refresh token. Reconnecte LinkedIn depuis PK SocialSharing, puis clique sur « Importer ».');
+			return new WP_Error('pkp_li_no_refresh', 'Token LinkedIn expiré et aucun refresh token. Reconnecte LinkedIn depuis PK SocialSharing.');
 		}
 		if ($client_id === '' || $client_secret === '') {
 			return new WP_Error('pkp_li_no_client', 'Token LinkedIn expiré : Client ID / Secret manquants pour le refresh.');

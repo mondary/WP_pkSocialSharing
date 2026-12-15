@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.28] - 2026-12-15
+
+### Added
+- PK Punchline Sharing + mailbot : feedback d’échec de publication dans le fil du mail d’origine, avec détail des erreurs LinkedIn/X et commandes de relance `RELANCER <ID> [LinkedIn|X]`. Le plugin expose `/notifications` et `/notifications/ack` et étend `/retry` à tous les réseaux en échec.
+- LinkedIn : synchronisation automatique des tokens depuis les options dédiées de PK SocialSharing lorsque le token local expire, au lieu de rester bloqué sur une copie locale périmée.
+
 ## [2026.12.27] - 2026-12-15
 
 ### Fixed

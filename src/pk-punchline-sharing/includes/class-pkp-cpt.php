@@ -18,8 +18,10 @@ final class PKP_CPT {
 	const META_SOURCE = '_pkp_source';
 	const META_IMAGE_ID = '_pkp_image_id';
 	const META_EMAIL_SUBJECT = '_pkp_email_subject';
+	const META_EMAIL_FROM = '_pkp_email_from';
 	const META_MESSAGE_ID = '_pkp_message_id';
 	const META_SCHEDULED_AT = '_pkp_scheduled_at';
+	const META_FAILURE_NOTIFIED = '_pkp_failure_notified';
 
 	const META_LI_STATUS = '_pkp_li_status';
 	const META_LI_AT = '_pkp_li_at';

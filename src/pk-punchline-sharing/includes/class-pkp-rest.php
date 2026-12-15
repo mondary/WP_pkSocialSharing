@@ -42,6 +42,16 @@ final class PKP_REST {
 			'permission_callback' => [__CLASS__, 'can_manage'],
 			'callback' => [__CLASS__, 'cron'],
 		]);
+		register_rest_route(self::NS, '/notifications', [
+			'methods' => 'GET',
+			'permission_callback' => [__CLASS__, 'can_manage'],
+			'callback' => [__CLASS__, 'notifications'],
+		]);
+		register_rest_route(self::NS, '/notifications/ack', [
+			'methods' => 'POST',
+			'permission_callback' => [__CLASS__, 'can_manage'],
+			'callback' => [__CLASS__, 'notifications_ack'],
+		]);
 		register_rest_route(self::NS, '/translate-preview', [
 			'methods' => 'POST',
 			'permission_callback' => [__CLASS__, 'can_manage'],
@@ -132,6 +142,7 @@ final class PKP_REST {
 		$time = trim((string) ($params['time'] ?? ''));
 		$source = trim((string) ($params['source'] ?? 'email'));
 		$subject = trim((string) ($params['subject'] ?? ''));
+		$from_email = trim((string) ($params['from_email'] ?? ($params['sender'] ?? '')));
 		$message_id = trim((string) ($params['message_id'] ?? ''));
 		$image_id = (int) ($params['image_id'] ?? 0);
 		$image_url = trim((string) ($params['image_url'] ?? ''));
@@ -168,6 +179,7 @@ final class PKP_REST {
 			'time' => $time,
 			'source' => $source,
 			'subject' => $subject,
+			'from_email' => $from_email,
 			'message_id' => $message_id,
 			'image_id' => $image_id,
 		]);
@@ -280,6 +292,10 @@ final class PKP_REST {
 
 		$source = trim((string) ($params['source'] ?? 'email'));
 		$subject = trim((string) ($params['subject'] ?? ''));
+		$from_email = trim((string) ($params['from_email'] ?? ($params['sender'] ?? '')));
+		if ($from_email !== '') {
+			update_post_meta($id, PKP_CPT::META_EMAIL_FROM, $from_email);
+		}
 		PKP_Store::log('Punchline #' . $id . ' modifiée (' . ($source !== '' ? $source : 'email') . ($subject !== '' ? ' — ' . $subject : '') . ').');
 		$text_en_out = PKP_CPT::en($id);
 		$image_id_out = PKP_CPT::image_id($id);
@@ -497,18 +513,106 @@ final class PKP_REST {
 			$params = $request->get_params();
 		}
 		$id = (int) ($params['id'] ?? 0);
-		$network = (string) ($params['network'] ?? '');
-		$res = PKP_Scheduler::retry_network($id, $network);
-		if (is_wp_error($res)) {
-			return new WP_REST_Response(['ok' => false, 'error' => $res->get_error_message()], 422);
+		$network = sanitize_key((string) ($params['network'] ?? ''));
+		$targets = [];
+		if (in_array($network, ['linkedin', 'x'], true)) {
+			$targets = [$network];
+		} else {
+			$post = get_post($id);
+			if (!$post || $post->post_type !== PKP_CPT::TYPE) {
+				return new WP_REST_Response(['ok' => false, 'error' => 'Punchline introuvable.'], 422);
+			}
+			if ($post->post_status !== 'publish') {
+				return new WP_REST_Response(['ok' => false, 'error' => 'La punchline n’est pas encore publiée.'], 422);
+			}
+			foreach (['linkedin', 'x'] as $candidate) {
+				if (in_array(PKP_CPT::network_status($id, $candidate), ['error', 'pending'], true)) {
+					$targets[] = $candidate;
+				}
+			}
+			if (!$targets) {
+				return new WP_REST_Response(['ok' => false, 'error' => 'Aucun réseau en échec à relancer pour cette punchline.'], 422);
+			}
+		}
+
+		$results = [];
+		foreach ($targets as $target) {
+			$res = PKP_Scheduler::retry_network($id, $target);
+			if (is_wp_error($res)) {
+				if (count($targets) === 1) {
+					return new WP_REST_Response(['ok' => false, 'error' => $res->get_error_message()], 422);
+				}
+				$results[] = [
+					'network' => $target,
+					'status' => 'error',
+					'error' => $res->get_error_message(),
+					'url' => '',
+				];
+				continue;
+			}
+			$results[] = [
+				'network' => $target,
+				'status' => PKP_CPT::network_status($id, $target),
+				'error' => PKP_CPT::share_error($id, $target),
+				'url' => PKP_CPT::share_url($id, $target),
+			];
+		}
+		$response = [
+			'ok' => true,
+			'id' => $id,
+			'date' => get_post_time('Y-m-d', false, $id),
+			'time' => get_post_time('H:i', false, $id),
+			'results' => $results,
+			'edit_url' => self::edit_url($id),
+			'calendar_url' => admin_url('admin.php?page=pk-punchline'),
+		];
+		if (count($results) === 1) {
+			$response['network'] = $results[0]['network'];
+			$response['status'] = $results[0]['status'];
+			$response['error'] = $results[0]['error'];
+			$response['url'] = $results[0]['url'];
+		}
+		return new WP_REST_Response($response, 200);
+	}
+
+	public static function notifications(): WP_REST_Response {
+		$queue = get_option('pkpunchline_notifications', []);
+		if (!is_array($queue)) {
+			$queue = [];
 		}
 		return new WP_REST_Response([
 			'ok' => true,
-			'id' => $id,
-			'network' => $network,
-			'status' => PKP_CPT::network_status($id, $network),
-			'error' => PKP_CPT::share_error($id, $network),
-			'url' => PKP_CPT::share_url($id, $network),
+			'count' => count($queue),
+			'notifications' => array_values($queue),
+		], 200);
+	}
+
+	public static function notifications_ack(WP_REST_Request $request): WP_REST_Response {
+		$params = $request->get_json_params();
+		if (!is_array($params)) {
+			$params = $request->get_params();
+		}
+		$ids = $params['ids'] ?? ($params['id'] ?? []);
+		if (!is_array($ids)) {
+			$ids = [$ids];
+		}
+		$ids = array_values(array_filter(array_map('strval', $ids)));
+		$queue = get_option('pkpunchline_notifications', []);
+		if (!is_array($queue)) {
+			$queue = [];
+		}
+		$kept = [];
+		foreach ($queue as $entry) {
+			if (is_array($entry) && isset($entry['id']) && in_array((string) $entry['id'], $ids, true)) {
+				continue;
+			}
+			$kept[] = $entry;
+		}
+		update_option('pkpunchline_notifications', array_values($kept), false);
+		return new WP_REST_Response([
+			'ok' => true,
+			'removed' => count($queue) - count($kept),
+			'remaining' => count($kept),
 		], 200);
 	}
 

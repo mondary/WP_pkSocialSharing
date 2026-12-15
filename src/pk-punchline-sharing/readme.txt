@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.17
+Stable tag: 2026.12.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,6 +24,7 @@ Il gère un calendrier de punchlines quotidiennes :
 * ingestion par mail via l’endpoint REST `pkpunchline/v1/ingest` ;
 * modification d’une punchline existante via l’endpoint REST `pkpunchline/v1/update` (textes FR/EN remplacés, date, heure et image conservées) ;
 * relances automatiques et manuelles en cas d’échec ;
+* notifications d’échec en file (`/notifications`) envoyées par le mailbot dans le fil du mail d’origine, avec commandes de relance ;
 * backup JSON quotidien sur o2switch (passé, présent, à venir) ;
 * mode dry-run : simule LinkedIn/X sans publier, journalise textes et image ;
 * aperçus visuels LinkedIn et X dans la page d’édition.
@@ -138,6 +139,8 @@ WordPress avec la capacité `manage_options`.
 
 * `POST /ingest` — crée et programme une punchline (retourne `x_thread` : découpage X proposé).
 * `POST /update` — remplace les textes FR/EN d’une punchline existante sans modifier sa date, son heure ni son image (sauf si `date`/`time` ou une nouvelle image sont fournis ; retourne aussi `x_thread`).
+* `POST /retry` — relance un réseau (`network`: `linkedin` ou `x`) ou tous les réseaux en échec si `network` est omis.
+* `GET /notifications` — liste les e-mails d’échec en attente d’envoi dans le fil du mail d’origine ; `POST /notifications/ack` avec `ids` les acquitte.
 * `GET /calendar?from=YYYY-MM-DD&to=YYYY-MM-DD` — liste les punchlines.
 * `GET /status` — état des réseaux, traduction, prochain créneau, compteurs.
 * `POST /cron` — force la publication des punchlines dues et les relances.
@@ -190,6 +193,10 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.18 =
+* Notifications d’échec : quand une punchline publiée depuis un mail échoue sur LinkedIn ou X, une entrée est mise en file pour que le mailbot réponde dans le fil d’origine avec le détail et les commandes « RELANCER <ID> [LinkedIn|X] ». Routes REST `/notifications` et `/notifications/ack` ; route `/retry` étendue à tous les réseaux en échec.
+* LinkedIn : synchronisation automatique du token/refresh token depuis les options dédiées de PK SocialSharing quand le token local est expiré.
 
 = 2026.12.17 =
 * Thread X : découpage par paragraphes et par phrases entières (plus de coupure en plein milieu d’une phrase), identique dans l’aperçu admin et à la publication ; les réponses REST `/ingest` et `/update` exposent le découpage proposé `x_thread`.
