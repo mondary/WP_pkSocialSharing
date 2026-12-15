@@ -597,6 +597,7 @@ final class PKP_Admin {
 		?>
 		<div class="wrap pkp-wrap">
 			<h1 class="wp-heading-inline">WP PK Punchline <span class="pkp-version">v<?php echo esc_html(PKP_VERSION); ?></span></h1>
+			<a href="<?php echo esc_url(admin_url('edit.php?page=scheduled-posts-calendar')); ?>" class="page-title-action">← Calendrier éditorial</a>
 			<a href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline-edit')); ?>" class="page-title-action">Ajouter une punchline</a>
 			<hr class="wp-header-end">
 

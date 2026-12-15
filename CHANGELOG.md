@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.40] - 2026-12-15
+
+### Added
+- PK Punchline Sharing : lien « Calendrier éditorial » dans l’en-tête du calendrier des punchlines, avec lien retour « Calendrier punchlines » dans le calendrier éditorial classique.
+
 ## [2026.12.39] - 2026-12-15
 
 ### Added
