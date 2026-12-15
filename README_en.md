@@ -4,9 +4,11 @@
 
 [🇬🇧 EN](README_en.md) · [🇫🇷 FR](README.md)
 
-Version **2026.12.41** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.42** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
 
 ✨ WordPress plugin to automatically or manually share posts to LinkedIn, X, Facebook, Instagram, Threads, and Medium.
+
+This repository also contains the **PK Punchline Sharing** plugin (a daily punchline scheduled by email and published to LinkedIn and X) — see [PK Punchline Sharing](#-pk-punchline-sharing).
 
 ## ✅ Features
 
@@ -70,17 +72,38 @@ REST sync route used by the local workflow when the plugin is already installed:
 /wp-json/pksocialsharing/v1/sync-plugin
 ```
 
+## 💡 PK Punchline Sharing
+
+This repository contains a second standalone WordPress plugin: **PK Punchline
+Sharing** (`src/pk-punchline-sharing/`). It schedules one daily punchline received
+by email (`punchline@pouark.com`) and publishes it to LinkedIn (FR) and X (EN,
+automatic thread), with an image, admin calendar (drag and drop, duplicate,
+dry-run), daily backups and the public `/reflexions/` section.
+
+- Plugin documentation (features, `pkpunchline/v1` REST API, settings, calendar,
+  Réflexions, reversibility): [`src/pk-punchline-sharing/readme.txt`](src/pk-punchline-sharing/readme.txt).
+- PKCLI mail bot (setup, email formats, updates, retries, troubleshooting):
+  [`src/tools/punchline-bot/README.md`](src/tools/punchline-bot/README.md).
+- Full agent procedure (operations, 422 “Aucun créneau libre” incident, requeueing
+  failed jobs, FTP deployment, version bump):
+  `.agent/skills/pk/pkwp-punchline-sharing/SKILL.md`.
+- Scheduling: `days_ahead` (default 365 days, up to 3650 via
+  `POST /wp-json/pkpunchline/v1/settings`, or the “Jours d’avance” field in
+  Settings → Planification). An explicit date (`DATE:` in the email or REST
+  `date`) is still accepted beyond that window.
+- Changelog for both plugins: [CHANGELOG.md](CHANGELOG.md).
+
 ## 📦 Build & Package
 
 There is no required JavaScript or CSS build step.
 
-The plugin source lives in:
+The PK Social Auto Publisher plugin source lives in:
 
 ```text
 src/pk-linkedin-autopublish/
 ```
 
-The folder name remains `pk-linkedin-autopublish` for compatibility with existing installs, but the plugin shown in WordPress is now named `PK Social Auto Publisher`.
+The folder name remains `pk-linkedin-autopublish` for compatibility with existing installs, but the plugin shown in WordPress is now named `PK Social Auto Publisher`. The second plugin, PK Punchline Sharing, lives in `src/pk-punchline-sharing/` with versioned archives under `release/pk-punchline-sharing-v<VERSION>.zip`.
 
 Zip archives should not be stored in `extension/`. The only output location for generated packages is `build/releases/`, which is ignored by Git.
 

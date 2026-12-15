@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.31
+Stable tag: 2026.12.32
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -31,8 +31,9 @@ Il gère un calendrier de punchlines quotidiennes :
 * aperçus visuels LinkedIn et X dans la page d’édition.
 * réglages autonomes : copies locales des clés, bouton « Rendre autonome ».
 
-Le plugin ne publie pas les punchlines sur le site public : le calendrier WordPress
-sert de back-office de planification et de suivi.
+Le calendrier WordPress sert de back-office de planification et de suivi ; lorsqu’une
+punchline est publiée, elle alimente aussi la section publique « Réflexions » du site
+(activée par défaut, désactivable dans Réglages → Réflexions).
 
 == Installation ==
 
@@ -145,6 +146,14 @@ Par défaut : `10:00`, `11:00`, `12:00`, `13:00`, `14:00`.
 Un seul post par jour : le prochain jour libre est choisi, au premier créneau.
 La date du jour est utilisable si le créneau est encore devant.
 
+* Fenêtre de recherche automatique : `days_ahead` (Réglages → Planification, champ
+  « Jours d’avance », ou `POST /settings`), **365 jours par défaut** (plafond REST 3650).
+  Une erreur `Aucun créneau libre dans les N prochains jours` signifie que le calendrier
+  est rempli au-delà de cette fenêtre : augmenter `days_ahead` suffit, sans redéploiement.
+* Date explicite (`DATE:` dans le mail, `date` dans `/ingest` ou `/update`) : acceptée
+  au-delà de la fenêtre `days_ahead` ; refusée si elle est passée ou si le jour est déjà
+  occupé (avec `one_per_day`).
+
 == API REST ==
 
 Namespace : `pkpunchline/v1`. Authentification : mot de passe d’application
@@ -163,7 +172,7 @@ WordPress avec la capacité `manage_options`.
 * `POST /retry` — relance un réseau (`linkedin` ou `x`).
 * `POST /mark-x-published` — enregistre un post/thread X publié manuellement (`id`, `text`, `url`, `post_ids`, `image_attached`).
 * `POST /delete` — met une punchline à la corbeille (id).
-* `POST /settings` — ajuste les réglages simples (activation réseaux, créneaux).
+* `POST /settings` — ajuste les réglages simples (activation réseaux, créneaux, `days_ahead` 1–3650, `one_per_day`, `dry_run`, `retry_minutes`, `max_attempts`, `site_reflections_enabled`, tailles max LinkedIn/X).
 * `POST /test/linkedin-media`, `POST /test/x-media` — testent l’upload d’une image sans publier.
 * `POST /backup` — écrit un snapshot JSON ; `GET /backup/list` — liste les snapshots.
 * `GET /log?limit=50` — journal des événements (dont les aperçus dry-run).
@@ -207,6 +216,33 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.32 =
+* Documentation : changelog plugin complété (2026.12.24 → 2026.12.31), fenêtre de planification `days_ahead` (365 jours par défaut, max 3650 via REST) et date explicite documentées.
+
+= 2026.12.31 =
+* Planification : fenêtre de recherche automatique des créneaux portée de 60 à 365 jours par défaut (réglable jusqu’à 3650 dans Réglages → Planification et par REST).
+
+= 2026.12.30 =
+* Calendrier : lien croisé avec le calendrier éditorial classique (et lien retour dans celui-ci).
+
+= 2026.12.29 =
+* Calendrier : miniature de l’image dans l’onglet « Dernières publiées » (par mois).
+
+= 2026.12.28 =
+* Calendrier : page en trois onglets — Calendrier, Prochaines punchlines, Dernières publiées (par mois, 25 par page).
+
+= 2026.12.27 =
+* Réflexions : canonical WordPress en double supprimé sur les pages uniques.
+
+= 2026.12.26 =
+* Réflexions : balises SEO dédiées (description, canonical, Open Graph, Twitter, JSON-LD) sur l’archive et les pages uniques.
+
+= 2026.12.25 =
+* Réflexions : détection de l’archive `/reflexions/` par son chemin pour description et URL canonique Slim SEO.
+
+= 2026.12.24 =
+* Réflexions : purge du cache LiteSpeed lors de la synchronisation, de la suppression et des changements de réglages.
 
 = 2026.12.23 =
 * Réflexions : description et URL canonique de l’archive `/reflexions/` fournies à Slim SEO.

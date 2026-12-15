@@ -4,9 +4,11 @@
 
 [🇫🇷 FR](README.md) · [🇬🇧 EN](README_en.md)
 
-Version **2026.12.41** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.42** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
 
 ✨ Plugin WordPress pour publier automatiquement ou manuellement les articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
+
+Le dépôt contient aussi le plugin **PK Punchline Sharing** (punchline quotidienne programmée par mail, publiée sur LinkedIn et X) — voir [PK Punchline Sharing](#-pk-punchline-sharing).
 
 ## ✅ Fonctionnalités
 
@@ -70,17 +72,38 @@ Route REST de synchronisation utilisée par le workflow local quand le plugin es
 /wp-json/pksocialsharing/v1/sync-plugin
 ```
 
+## 💡 PK Punchline Sharing
+
+Ce dépôt contient un second plugin WordPress autonome : **PK Punchline Sharing**
+(`src/pk-punchline-sharing/`). Il programme une punchline par jour reçue par mail
+(`punchline@pouark.com`) et la publie sur LinkedIn (FR) et X (EN, thread
+automatique), avec image, calendrier admin (glisser-déposer, duplication,
+dry-run), sauvegardes quotidiennes et section publique `/reflexions/`.
+
+- Documentation plugin (fonctionnalités, API REST `pkpunchline/v1`, réglages,
+  calendrier, Réflexions, réversibilité) : [`src/pk-punchline-sharing/readme.txt`](src/pk-punchline-sharing/readme.txt).
+- Mailbot PKCLI (installation, formats de mail, modification, relances, dépannage) :
+  [`src/tools/punchline-bot/README.md`](src/tools/punchline-bot/README.md).
+- Procédure agent complète (exploitation, incident 422 « Aucun créneau libre »,
+  remise en file des jobs, déploiement FTP, bump de version) :
+  `.agent/skills/pk/pkwp-punchline-sharing/SKILL.md`.
+- Planification : `days_ahead` (365 jours par défaut, réglable jusqu’à 3650 par
+  `POST /wp-json/pkpunchline/v1/settings`, ou champ « Jours d’avance » dans
+  Réglages → Planification). Une date explicite (`DATE:` dans le mail ou `date`
+  REST) reste acceptée au-delà de cette fenêtre.
+- Changelog des deux plugins : [CHANGELOG.md](CHANGELOG.md).
+
 ## 📦 Build & Package
 
 Il n’y a pas de build JavaScript ou CSS obligatoire.
 
-Le code du plugin est dans :
+Le code du plugin PK Social Auto Publisher est dans :
 
 ```text
 src/pk-linkedin-autopublish/
 ```
 
-Le nom du dossier reste `pk-linkedin-autopublish` pour compatibilité avec les installations existantes, mais le plugin affiché dans WordPress s’appelle désormais `PK Social Auto Publisher`.
+Le nom du dossier reste `pk-linkedin-autopublish` pour compatibilité avec les installations existantes, mais le plugin affiché dans WordPress s’appelle désormais `PK Social Auto Publisher`. Le second plugin, PK Punchline Sharing, vit dans `src/pk-punchline-sharing/` et ses archives versionnées dans `release/pk-punchline-sharing-v<VERSION>.zip`.
 
 Les archives zip ne doivent pas être stockées dans `extension/`. Le seul emplacement de sortie pour les packages générés est `build/releases/`, ignoré par Git.
 

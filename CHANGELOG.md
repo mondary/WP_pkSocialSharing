@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.42] - 2026-12-15
+
+### Changed
+- Documentation : ajout d’une procédure agent complète (`pkwp-punchline-sharing` dans le hub) et mise à jour des README (architecture des deux plugins, mailbot, incident 422 « Aucun créneau libre », déploiement FTP, bump de version). Le `readme.txt` du plugin est complété (changelog 2026.12.24 → 2026.12.32, réglage `days_ahead` et date explicite documentés) ; version plugin 2026.12.32 (documentation seule, aucun changement fonctionnel).
+
 ## [2026.12.41] - 2026-12-15
 
 ### Changed

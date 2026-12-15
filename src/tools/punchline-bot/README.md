@@ -1,7 +1,13 @@
 # PK Punchline — mailbot PKCLI
 
 Ce bot tourne sur le serveur **pkcli** et poll la boîte
-`punchline@pouark.com` (o2switch). Pour chaque mail autorisé :
+`punchline@pouark.com` (o2switch). La source de référence est
+`src/tools/punchline-bot/` dans le dépôt `WP_PKSocialSharing` ; la copie
+`pkcli:~/PKbots/punchline/` doit rester identique (`punchline_bot.py` et
+`README.md`). Procédure complète côté agent :
+`.agent/skills/pk/pkwp-punchline-sharing/SKILL.md` (hub).
+
+Pour chaque mail autorisé :
 
 1. archive le mail brut ;
 2. extrait la punchline FR (et éventuellement EN), détecte une demande
@@ -94,6 +100,24 @@ systemctl --user enable --now mailbot-punchline.service
 loginctl enable-linger clm   # déjà actif pour les autres mailbots
 ```
 
+## Mise à jour depuis le dépôt
+
+Le dépôt est la source de vérité ; ne jamais modifier seulement la copie pkcli.
+`bot.conf`, le secret local et `var/` sur pkcli ne sont pas concernés par la copie.
+
+```bash
+# depuis le Mac (pkcli.local peut ne pas résoudre : on passe par l'IP)
+python3 -m py_compile src/tools/punchline-bot/punchline_bot.py
+ssh -o HostName=192.168.1.16 -o BatchMode=yes pkcli \
+  'cat > ~/PKbots/punchline/punchline_bot.py' < src/tools/punchline-bot/punchline_bot.py
+ssh -o HostName=192.168.1.16 -o BatchMode=yes pkcli \
+  'cat > ~/PKbots/punchline/README.md' < src/tools/punchline-bot/README.md
+ssh -o HostName=192.168.1.16 -o BatchMode=yes pkcli \
+  'systemctl --user restart mailbot-punchline.service && python3 ~/PKbots/punchline/punchline_bot.py --status'
+```
+
+Vérifier ensuite les logs : `tail -n 50 ~/PKbots/punchline/var/logs/bot.log`.
+
 ## Commandes utiles
 
 ```bash
@@ -167,8 +191,13 @@ The best way to predict the future is to write it.
 ```
 
 Sans `DATE`, le plugin choisit le prochain créneau libre (10:00 → 14:00,
-un seul post par jour). Sans `EN`, la traduction est faite au moment de la
-publication X.
+un seul post par jour). La recherche automatique balaie `days_ahead` jours
+depuis aujourd'hui : **365 par défaut** depuis le plugin 2026.12.31 (avant :
+60), réglable dans Réglages → Planification ou via
+`POST /wp-json/pkpunchline/v1/settings` avec `{"days_ahead": 365}` (max 3650
+via REST). Une `DATE:` explicite est acceptée au-delà de cette fenêtre, mais
+doit être future et le jour libre. Sans `EN`, la traduction est faite au moment
+de la publication X.
 
 Quand la version EN dépasse un tweet, le plugin découpe le thread par
 paragraphes (séparés par une ligne vide) et par phrases entières ; la réponse
@@ -216,6 +245,30 @@ o2switch, avec les textes, les images (URL + chemin serveur) et les statuts
 LinkedIn/X. Les 30 derniers snapshots sont conservés. Export manuel dans
 `WP PK Punchline > Réglages > Backup`.
 
+## Échec définitif et erreur 422 « Aucun créneau libre »
+
+Le bot tente chaque job `MAX_ATTEMPTS` fois (3 par défaut) avec un backoff de
+5 minutes par tentative. En cas d'échec définitif, le job JSON est déplacé dans
+`var/spool/failed/` (avec `last_error`, `attempts`, `next_try`) et le bot répond
+l'erreur dans le fil du mail d'origine.
+
+Quand plusieurs mails échouent avec `WordPress HTTP 422: Aucun créneau libre
+dans les N prochains jours.`, le calendrier est rempli au-delà de `days_ahead` :
+
+1. augmenter `days_ahead` (ex. `POST /wp-json/pkpunchline/v1/settings` avec
+   `{"days_ahead": 365}`) ;
+2. sur pkcli, remettre les jobs `failed/*.json` concernés (`action == "create"`,
+   erreur « Aucun créneau libre ») dans `var/spool/pending/` après avoir remis
+   `attempts = 0`, `next_try = 0`, `last_error = ""` — conserver `image_id`
+   (média déjà uploadé) et `subject` ;
+3. lancer `python3 ~/PKbots/punchline/punchline_bot.py --process-only` ;
+4. vérifier les dates créées via `GET /wp-json/pkpunchline/v1/calendar` et, si
+   l'ordre d'envoi importe, les réordonner par `POST /wp-json/pkpunchline/v1/update`
+   (`id`, `text_fr`, `text_en`, `date`, `time`). `/update` refuse un jour déjà
+   occupé : décaler d'abord sur des dates libres temporaires, puis affecter les
+   dates finales une par une ;
+5. contrôler `--status` (pending 0, failed au niveau antérieur) et le calendrier.
+
 ## Dossiers runtime
 
 ```
@@ -243,7 +296,10 @@ LinkedIn/X. Les 30 derniers snapshots sont conservés. Export manuel dans
   `bot.conf` et `~/.config/mailbot-punchline/bot.local.conf`.
 - `WordPress HTTP 401` : le mot de passe d’application est invalide ou
   l’utilisateur n’a pas `manage_options`.
-- `WordPress HTTP 404` : le plugin n’est pas actif ou l’URL REST est mauvaise.
+- `WordPress HTTP 404` : le plugin n'est pas actif ou l'URL REST est mauvaise.
+- `WordPress HTTP 422: Aucun créneau libre dans les N prochains jours.` :
+  augmenter `days_ahead` (Réglages → Planification ou `POST /settings`), puis
+  remettre les jobs de `var/spool/failed/` dans `pending/` (voir section dédiée).
 - `Aucune punchline détectée` : le corps du mail est vide ou uniquement cité.
 - Statut X en erreur : vérifier la traduction (`Tester la traduction` dans le
   plugin) et la longueur de la version EN (280 caractères).
