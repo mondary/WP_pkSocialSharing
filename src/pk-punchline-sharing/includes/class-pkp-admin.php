@@ -648,8 +648,16 @@ final class PKP_Admin {
 									$text = wp_trim_words(PKP_CPT::fr($id), 7, '…');
 									$is_future = get_post_status($id) === 'future';
 									$event_class = 'pkp-event pkp-event--' . $display['tone'] . ($is_future ? ' is-draggable' : '');
+									$image_id = PKP_CPT::image_id($id);
+									$thumb_url = $image_id > 0 ? (string) wp_get_attachment_image_url($image_id, 'thumbnail') : '';
+									if ($image_id > 0 && $thumb_url === '') {
+										$thumb_url = (string) wp_get_attachment_image_url($image_id, 'medium');
+									}
 									echo '<div class="' . esc_attr($event_class) . '" data-punchline-id="' . esc_attr((string) $id) . '" data-date="' . esc_attr($day) . '"' . ($is_future ? ' draggable="true" title="Glisser pour changer de date"' : '') . '>';
-									echo '<span class="pkp-event-time">' . esc_html(get_post_time('H:i', false, $id)) . (PKP_CPT::image_id($id) > 0 ? ' 🖼' : '') . '</span>';
+									if ($thumb_url !== '') {
+										echo '<img class="pkp-event-thumb" src="' . esc_url($thumb_url) . '" alt="Image de la punchline" loading="lazy">';
+									}
+									echo '<span class="pkp-event-time">' . esc_html(get_post_time('H:i', false, $id)) . '</span>';
 									echo '<a class="pkp-event-text" draggable="false" href="' . esc_url(admin_url('admin.php?page=pk-punchline-edit&id=' . $id)) . '">' . esc_html($text) . '</a>';
 									echo '<div class="pkp-event-networks">';
 									echo '<span class="pkp-event-network">in ' . self::calendar_network_cell($id, 'linkedin') . '</span>';

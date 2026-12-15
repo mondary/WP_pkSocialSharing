@@ -214,6 +214,16 @@
 	color: #2271b1;
 }
 
+.pkp-event-thumb {
+	display: block;
+	width: 100%;
+	height: 46px;
+	object-fit: cover;
+	border-radius: 3px;
+	margin-bottom: 4px;
+	background: #e5e5e5;
+}
+
 .pkp-event.is-draggable {
 	cursor: grab;
 }

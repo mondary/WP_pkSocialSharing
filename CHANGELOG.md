@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.30] - 2026-12-15
+
+### Added
+- PK Punchline Sharing : miniature de l’image dans les cartes du calendrier mensuel lorsqu’une punchline a une image.
+
 ## [2026.12.29] - 2026-12-15
 
 ### Added
