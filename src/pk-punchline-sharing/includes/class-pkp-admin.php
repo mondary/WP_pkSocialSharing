@@ -827,17 +827,20 @@ final class PKP_Admin {
 			return;
 		}
 		echo '<table class="widefat striped pkp-table"><thead><tr>';
-		echo '<th style="width:120px;">Date</th><th style="width:70px;">Heure</th><th>Punchline</th><th style="width:110px;">LinkedIn</th><th style="width:90px;">X</th><th style="width:80px;">Statut</th><th style="width:170px;">Actions</th>';
+		echo '<th style="width:120px;">Date</th><th style="width:70px;">Heure</th><th style="width:52px;">Image</th><th>Punchline</th><th style="width:110px;">LinkedIn</th><th style="width:90px;">X</th><th style="width:80px;">Statut</th><th style="width:170px;">Actions</th>';
 		echo '</tr></thead><tbody>';
 		foreach ($ids as $id) {
 			$display = PKP_CPT::display_status($id);
 			$duplicate_networks = self::duplicate_default_networks($id);
 			$duplicate_labels = self::network_labels($duplicate_networks);
 			$duplicate_button = count($duplicate_networks) === 1 ? 'Dupliquer ' . ($duplicate_networks[0] === 'x' ? 'X' : 'LinkedIn') : 'Dupliquer';
+			$edit_url = admin_url('admin.php?page=pk-punchline-edit&id=' . $id);
+			$image_id = PKP_CPT::image_id($id);
 			echo '<tr>';
 			echo '<td>' . esc_html(get_post_time('Y-m-d', false, $id)) . '</td>';
 			echo '<td>' . esc_html(get_post_time('H:i', false, $id)) . '</td>';
-			echo '<td><a href="' . esc_url(admin_url('admin.php?page=pk-punchline-edit&id=' . $id)) . '">' . esc_html(wp_trim_words(PKP_CPT::fr($id), 16, '…')) . '</a></td>';
+			echo '<td>' . ($image_id > 0 ? '<a href="' . esc_url($edit_url) . '">' . get_the_post_thumbnail($id, [40, 40], ['style' => 'width:40px;height:40px;object-fit:cover;border-radius:4px;', 'alt' => '']) . '</a>' : '<span class="pkp-muted">—</span>') . '</td>';
+			echo '<td><a href="' . esc_url($edit_url) . '">' . esc_html(wp_trim_words(PKP_CPT::fr($id), 16, '…')) . '</a></td>';
 			echo '<td>' . self::network_cell($id, 'linkedin') . '</td>';
 			echo '<td>' . self::network_cell($id, 'x') . '</td>';
 			echo '<td><span class="pkp-badge pkp-badge--' . esc_attr($display['tone']) . '">' . esc_html($display['label']) . '</span></td>';

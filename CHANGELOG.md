@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.39] - 2026-12-15
+
+### Added
+- PK Punchline Sharing : miniature de l’image dans le tableau « Dernières publiées » (onglet par mois), cliquable vers l’édition.
+
 ## [2026.12.38] - 2026-12-15
 
 ### Changed
