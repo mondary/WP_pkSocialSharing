@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.13
+Stable tag: 2026.12.14
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -109,6 +109,7 @@ sert de back-office de planification et de suivi.
 == Calendrier ==
 
 * Vue mensuelle, navigation mois précédent / suivant.
+* Glisser-déposer une punchline programmée sur une autre date pour la reprogrammer : l’heure existante est conservée et les règles de créneau sont vérifiées (date passée, jour occupé). Sur un jour déjà occupé par une autre punchline programmée, les deux échangent leur date.
 * Chaque journée affiche l’heure, un extrait et les statuts LinkedIn/X.
 * Les badges du calendrier ouvrent directement le post du réseau lorsqu’il existe.
 * « Prochaines punchlines » liste les prochains créneaux avec les statuts
@@ -180,6 +181,9 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.14 =
+* Calendrier : glisser-déposer une punchline programmée sur une autre date pour la reprogrammer (AJAX sécurisé, heure conservée, échange automatique si le jour est déjà occupé, erreurs de créneau affichées).
 
 = 2026.12.13 =
 * Alignement des aperçus LinkedIn et X après leur zone image commune ; l’image choisie apparaît dans l’aperçu X sans être présentée comme publiée si elle ne l’est pas.

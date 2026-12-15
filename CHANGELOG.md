@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.23] - 2026-12-15
+
+### Added
+- PK Punchline Sharing : glisser-déposer dans le calendrier pour déplacer une punchline programmée vers une autre date. Sur un jour déjà occupé par une autre punchline programmée, les deux échangent leur date. L’heure est conservée, le déplacement passe par un AJAX nonce protégé et les règles de créneau (date passée, jour occupé) sont vérifiées côté serveur.
+
 ## [2026.12.22] - 2026-12-14
 
 ### Fixed

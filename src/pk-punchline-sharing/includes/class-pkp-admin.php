@@ -31,6 +31,7 @@ final class PKP_Admin {
 			return;
 		}
 		wp_enqueue_style('pkp-admin', PKP_URL . 'assets/admin.css', [], PKP_VERSION);
+		wp_enqueue_script('pkp-admin', PKP_URL . 'assets/admin.js', [], PKP_VERSION, true);
 	}
 
 	public static function notices(): void {
@@ -398,6 +399,51 @@ final class PKP_Admin {
 		]);
 	}
 
+	/**
+	 * AJAX : déplace une punchline programmée vers une autre date depuis le calendrier.
+	 */
+	public static function ajax_move_punchline(): void {
+		check_ajax_referer('pkp_calendar_move', 'nonce');
+		if (!current_user_can('manage_options')) {
+			wp_send_json_error(['message' => 'Accès refusé.'], 403);
+		}
+		$id = (int) ($_POST['id'] ?? 0);
+		$date = sanitize_text_field(wp_unslash((string) ($_POST['date'] ?? '')));
+		if ($id <= 0 || !preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $date)) {
+			wp_send_json_error(['message' => 'Punchline ou date invalide.'], 400);
+		}
+		$post = get_post($id);
+		if (!$post || $post->post_type !== PKP_CPT::TYPE) {
+			wp_send_json_error(['message' => 'Punchline introuvable.'], 404);
+		}
+		$res = PKP_Scheduler::move_to_date($id, $date);
+		if (is_wp_error($res)) {
+			wp_send_json_error(['message' => $res->get_error_message()], 409);
+		}
+		$pretty_date = wp_date('j F Y', strtotime($res['date'] . ' 12:00:00'));
+		if (!$pretty_date) {
+			$pretty_date = $res['date'];
+		}
+		if (!empty($res['swapped_with'])) {
+			$pretty_from = wp_date('j F Y', strtotime($res['swapped_date'] . ' 12:00:00'));
+			if (!$pretty_from) {
+				$pretty_from = $res['swapped_date'];
+			}
+			$message = 'Punchlines échangées : déplacée au ' . $pretty_date . ' à ' . $res['time'] . ', celle du ' . $pretty_from . ' prend sa place.';
+		} else {
+			$message = 'Punchline déplacée au ' . $pretty_date . ' à ' . $res['time'] . '.';
+		}
+		self::flash('success', $message);
+		wp_send_json_success([
+			'message' => $message,
+			'id' => $id,
+			'date' => $res['date'],
+			'time' => $res['time'],
+			'swapped_with' => (int) ($res['swapped_with'] ?? 0),
+			'month' => substr($res['date'], 0, 7),
+		]);
+	}
+
 	// =====================================================================
 	// Calendrier
 	// =====================================================================
@@ -417,9 +463,13 @@ final class PKP_Admin {
 		$next = $first->modify('+1 month')->format('Y-m');
 		$items = self::query_between($first->format('Y-m-d 00:00:00'), $last->format('Y-m-d 23:59:59'));
 		$by_day = [];
+		$has_future = false;
 		foreach ($items as $id) {
 			$day = get_post_time('Y-m-d', false, $id);
 			$by_day[$day][] = $id;
+			if (get_post_status($id) === 'future') {
+				$has_future = true;
+			}
 		}
 		$counts = PKP_Scheduler::counts();
 		$next_slot = PKP_Scheduler::next_free_slot();
@@ -477,7 +527,11 @@ final class PKP_Admin {
 				<a class="button button-link" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline')); ?>">Aujourd’hui</a>
 			</div>
 
-			<table class="pkp-calendar">
+			<?php if ($has_future) : ?>
+				<p class="pkp-calendar-hint">Glissez une punchline programmée sur une autre date pour la reprogrammer. Sur un jour déjà occupé, les deux punchlines échangent leur date.</p>
+			<?php endif; ?>
+			<div class="pkp-calendar-feedback" aria-live="polite" hidden></div>
+			<table class="pkp-calendar" data-move-nonce="<?php echo esc_attr(wp_create_nonce('pkp_calendar_move')); ?>" data-ajax="<?php echo esc_url(admin_url('admin-ajax.php')); ?>" data-base-url="<?php echo esc_url(admin_url('admin.php?page=pk-punchline')); ?>">
 				<thead>
 					<tr>
 						<th>Lun</th><th>Mar</th><th>Mer</th><th>Jeu</th><th>Ven</th><th>Sam</th><th>Dim</th>
@@ -498,7 +552,7 @@ final class PKP_Admin {
 							if ($day === $today) {
 								$classes[] = 'is-today';
 							}
-							echo '<td class="' . esc_attr(implode(' ', $classes)) . '">';
+							echo '<td class="' . esc_attr(implode(' ', $classes)) . '" data-pkp-date="' . esc_attr($day) . '">';
 							echo '<div class="pkp-day-head"><span>' . esc_html((string) (int) $cursor->format('j')) . '</span>';
 							if (!$outside) {
 								echo '<a class="pkp-day-add" title="Ajouter ce jour" href="' . esc_url(admin_url('admin.php?page=pk-punchline-edit&date=' . $day)) . '">+</a>';
@@ -508,9 +562,11 @@ final class PKP_Admin {
 								foreach ($by_day[$day] as $id) {
 									$display = PKP_CPT::display_status($id);
 									$text = wp_trim_words(PKP_CPT::fr($id), 7, '…');
-									echo '<div class="pkp-event pkp-event--' . esc_attr($display['tone']) . '">';
+									$is_future = get_post_status($id) === 'future';
+									$event_class = 'pkp-event pkp-event--' . $display['tone'] . ($is_future ? ' is-draggable' : '');
+									echo '<div class="' . esc_attr($event_class) . '" data-punchline-id="' . esc_attr((string) $id) . '" data-date="' . esc_attr($day) . '"' . ($is_future ? ' draggable="true" title="Glisser pour changer de date"' : '') . '>';
 									echo '<span class="pkp-event-time">' . esc_html(get_post_time('H:i', false, $id)) . (PKP_CPT::image_id($id) > 0 ? ' 🖼' : '') . '</span>';
-									echo '<a class="pkp-event-text" href="' . esc_url(admin_url('admin.php?page=pk-punchline-edit&id=' . $id)) . '">' . esc_html($text) . '</a>';
+									echo '<a class="pkp-event-text" draggable="false" href="' . esc_url(admin_url('admin.php?page=pk-punchline-edit&id=' . $id)) . '">' . esc_html($text) . '</a>';
 									echo '<div class="pkp-event-networks">';
 									echo '<span class="pkp-event-network">in ' . self::calendar_network_cell($id, 'linkedin') . '</span>';
 									echo '<span class="pkp-event-network">X ' . self::calendar_network_cell($id, 'x') . '</span>';
@@ -632,7 +688,7 @@ final class PKP_Admin {
 		if ($url === '') {
 			return '<span title="' . esc_attr($error !== '' ? $error : $label . ' : aucun lien de publication disponible.') . '">' . $badge . '</span>';
 		}
-		return '<a href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer" title="Ouvrir le post ' . esc_attr($label) . '">' . $badge . '<span class="screen-reader-text">Ouvrir le post ' . esc_html($label) . '</span></a>';
+		return '<a href="' . esc_url($url) . '" target="_blank" rel="noopener noreferrer" draggable="false" title="Ouvrir le post ' . esc_attr($label) . '">' . $badge . '<span class="screen-reader-text">Ouvrir le post ' . esc_html($label) . '</span></a>';
 	}
 
 	// =====================================================================

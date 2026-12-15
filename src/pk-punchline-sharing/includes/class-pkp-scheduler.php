@@ -350,6 +350,117 @@ final class PKP_Scheduler {
 	}
 
 	/**
+	 * Retourne les punchlines planifiées ou publiées d'une journée.
+	 *
+	 * @return int[]
+	 */
+	private static function events_on_date(string $date): array {
+		$q = new WP_Query([
+			'post_type' => PKP_CPT::TYPE,
+			'post_status' => ['future', 'publish'],
+			'fields' => 'ids',
+			'posts_per_page' => -1,
+			'no_found_rows' => true,
+			'orderby' => 'date',
+			'order' => 'ASC',
+			'date_query' => [[
+				'after' => $date . ' 00:00:00',
+				'before' => $date . ' 23:59:59',
+				'inclusive' => true,
+			]],
+		]);
+		return array_map('intval', $q->posts);
+	}
+
+	/**
+	 * Déplace une punchline programmée vers une date. Si la date est déjà
+	 * occupée par une autre punchline programmée, les deux échangent leur créneau.
+	 *
+	 * @return array|WP_Error
+	 */
+	public static function move_to_date(int $id, string $date) {
+		$post = get_post($id);
+		if (!$post || $post->post_type !== PKP_CPT::TYPE) {
+			return new WP_Error('pkp_not_found', 'Punchline introuvable.');
+		}
+		if ($post->post_status !== 'future') {
+			if ($post->post_status === 'publish') {
+				return new WP_Error('pkp_already_published', 'Impossible de reprogrammer une punchline déjà publiée.');
+			}
+			return new WP_Error('pkp_not_scheduled', 'Seules les punchlines programmées peuvent être déplacées.');
+		}
+		if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $date)) {
+			return new WP_Error('pkp_bad_date', 'Date invalide (format attendu : AAAA-MM-JJ).');
+		}
+		$time = get_post_time('H:i', false, $id);
+		$res = self::reschedule($id, $date, $time);
+		if (!is_wp_error($res)) {
+			$res['swapped_with'] = 0;
+			return $res;
+		}
+		$code = $res->get_error_code();
+		if ($code !== 'pkp_day_taken' && $code !== 'pkp_slot_taken') {
+			return $res;
+		}
+
+		$others = [];
+		foreach (self::events_on_date($date) as $day_id) {
+			if ($day_id !== $id) {
+				$others[] = $day_id;
+			}
+		}
+		if (count($others) !== 1) {
+			return $res;
+		}
+		$other_id = (int) $others[0];
+		$other = get_post($other_id);
+		if (!$other || $other->post_status !== 'future') {
+			return $res;
+		}
+
+		$tz = self::tz();
+		$src_date = get_post_time('Y-m-d', false, $id);
+		$src_time = get_post_time('H:i', false, $id);
+		$dst_date = get_post_time('Y-m-d', false, $other_id);
+		$dst_time = get_post_time('H:i', false, $other_id);
+		$src_dt = DateTimeImmutable::createFromFormat('Y-m-d H:i', $src_date . ' ' . $src_time, $tz);
+		$dst_dt = DateTimeImmutable::createFromFormat('Y-m-d H:i', $dst_date . ' ' . $dst_time, $tz);
+		if (!$src_dt || !$dst_dt) {
+			return new WP_Error('pkp_bad_datetime', 'Date/heure invalide.');
+		}
+
+		wp_clear_scheduled_hook(self::SINGLE_HOOK, [$id]);
+		wp_clear_scheduled_hook(self::SINGLE_HOOK, [$other_id]);
+		wp_update_post([
+			'ID' => $id,
+			'post_status' => 'future',
+			'post_date' => $dst_dt->format('Y-m-d H:i:s'),
+			'post_date_gmt' => get_gmt_from_date($dst_dt->format('Y-m-d H:i:s')),
+			'edit_date' => true,
+		]);
+		wp_update_post([
+			'ID' => $other_id,
+			'post_status' => 'future',
+			'post_date' => $src_dt->format('Y-m-d H:i:s'),
+			'post_date_gmt' => get_gmt_from_date($src_dt->format('Y-m-d H:i:s')),
+			'edit_date' => true,
+		]);
+		update_post_meta($id, PKP_CPT::META_SCHEDULED_AT, $dst_dt->format('Y-m-d H:i:s'));
+		update_post_meta($other_id, PKP_CPT::META_SCHEDULED_AT, $src_dt->format('Y-m-d H:i:s'));
+		wp_schedule_single_event($dst_dt->getTimestamp() + 5, self::SINGLE_HOOK, [$id]);
+		wp_schedule_single_event($src_dt->getTimestamp() + 5, self::SINGLE_HOOK, [$other_id]);
+		PKP_Store::log('Punchline #' . $id . ' échangée avec #' . $other_id . ' : #' . $id . ' au ' . $dst_dt->format('Y-m-d H:i:s') . ', #' . $other_id . ' au ' . $src_dt->format('Y-m-d H:i:s') . '.');
+		return [
+			'date' => $dst_dt->format('Y-m-d'),
+			'time' => $dst_dt->format('H:i'),
+			'datetime' => $dst_dt->format('Y-m-d H:i:s'),
+			'swapped_with' => $other_id,
+			'swapped_date' => $src_dt->format('Y-m-d'),
+			'swapped_time' => $src_dt->format('H:i'),
+		];
+	}
+
+	/**
 	 * Publie tout de suite (future/draft) et tente les réseaux.
 	 *
 	 * @return true|WP_Error
