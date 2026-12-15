@@ -787,7 +787,7 @@ final class PKP_REST {
 		}
 		foreach (['days_ahead', 'retry_minutes', 'max_attempts', 'linkedin_max_chars', 'x_max_chars'] as $key) {
 			if (array_key_exists($key, $params)) {
-				$patch[$key] = max(1, (int) $params[$key]);
+				$patch[$key] = $key === 'days_ahead' ? min(3650, max(1, (int) $params[$key])) : max(1, (int) $params[$key]);
 			}
 		}
 		if (array_key_exists('slots', $params)) {

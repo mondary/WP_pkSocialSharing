@@ -55,7 +55,7 @@ final class PKP_Store {
 
 			'slots' => "10:00\n11:00\n12:00\n13:00\n14:00",
 			'one_per_day' => 1,
-			'days_ahead' => 60,
+			'days_ahead' => 365,
 			'retry_minutes' => 10,
 			'max_attempts' => 5,
 			'dry_run' => 0,

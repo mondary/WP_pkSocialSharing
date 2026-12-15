@@ -1645,7 +1645,7 @@ final class PKP_Admin {
 							<p class="description">Un créneau par ligne, format HH:MM. Mêmes amplitudes que les articles : 10:00 → 14:00.</p></td>
 						</tr>
 						<tr><th>Un seul post par jour</th><td><label class="pkp-check"><input type="checkbox" name="pkp[one_per_day]" value="1" <?php checked(1, (int) $opt['one_per_day']); ?>> Une punchline maximum par date</label></td></tr>
-						<tr><th>Jours d’avance</th><td><input type="number" min="1" max="365" name="pkp[days_ahead]" value="<?php echo esc_attr((string) $opt['days_ahead']); ?>" class="small-text"></td></tr>
+						<tr><th>Jours d’avance</th><td><input type="number" min="1" max="3650" name="pkp[days_ahead]" value="<?php echo esc_attr((string) $opt['days_ahead']); ?>" class="small-text"></td></tr>
 						<tr><th>Délai de relance</th><td><input type="number" min="1" max="1440" name="pkp[retry_minutes]" value="<?php echo esc_attr((string) $opt['retry_minutes']); ?>" class="small-text"> minutes</td></tr>
 						<tr><th>Tentatives max</th><td><input type="number" min="1" max="20" name="pkp[max_attempts]" value="<?php echo esc_attr((string) $opt['max_attempts']); ?>" class="small-text"></td></tr>
 						<tr><th>Limite LinkedIn</th><td><input type="number" min="100" max="3000" name="pkp[linkedin_max_chars]" value="<?php echo esc_attr((string) $opt['linkedin_max_chars']); ?>" class="small-text"> caractères</td></tr>

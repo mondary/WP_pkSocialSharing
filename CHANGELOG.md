@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.41] - 2026-12-15
+
+### Changed
+- PK Punchline Sharing : fenêtre de recherche automatique des créneaux portée de 60 à 365 jours par défaut (réglable jusqu’à 3650 dans Réglages → Planification ; dates explicites déjà autorisées au-delà).
+
 ## [2026.12.40] - 2026-12-15
 
 ### Added
