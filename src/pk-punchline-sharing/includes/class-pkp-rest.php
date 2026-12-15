@@ -146,6 +146,7 @@ final class PKP_REST {
 		$message_id = trim((string) ($params['message_id'] ?? ''));
 		$image_id = (int) ($params['image_id'] ?? 0);
 		$image_url = trim((string) ($params['image_url'] ?? ''));
+		$networks_param = $params['networks'] ?? null;
 		$dry_run = !empty($params['dry_run']);
 
 		if ($image_id <= 0 && $image_url !== '') {
@@ -194,6 +195,25 @@ final class PKP_REST {
 		}
 
 		$id = (int) ($res['id'] ?? 0);
+		if (empty($res['existing']) && $networks_param !== null) {
+			$raw_networks = is_array($networks_param) ? $networks_param : preg_split('/[\s,;]+/', (string) $networks_param);
+			$networks = [];
+			foreach ((array) $raw_networks as $raw_network) {
+				$network = sanitize_key((string) $raw_network);
+				if (in_array($network, ['linkedin', 'x'], true)) {
+					$networks[] = $network;
+				}
+			}
+			$networks = array_values(array_unique($networks));
+			if ($networks) {
+				if (!in_array('linkedin', $networks, true)) {
+					update_post_meta($id, PKP_CPT::META_LI_STATUS, 'disabled');
+				}
+				if (!in_array('x', $networks, true)) {
+					update_post_meta($id, PKP_CPT::META_X_STATUS, 'disabled');
+				}
+			}
+		}
 		return new WP_REST_Response([
 			'ok' => true,
 			'id' => $id,

@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.29] - 2026-12-15
+
+### Added
+- PK Punchline Sharing : paramètre REST `networks` sur `/ingest` pour programmer une punchline sur un réseau précis (`["x"]` désactive LinkedIn, `["linkedin"]` désactive X).
+
 ## [2026.12.28] - 2026-12-15
 
 ### Added
