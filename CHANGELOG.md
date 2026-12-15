@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.38] - 2026-12-15
+
+### Changed
+- PK Punchline Sharing : la page calendrier devient un triptyque en onglets — Calendrier, Prochaines punchlines (toutes affichées par défaut) et Dernières publiées (affichage par mois complet, 25 par page, navigation mois précédent/suivant et sélecteur de mois).
+
 ## [2026.12.37] - 2026-12-15
 
 ### Fixed

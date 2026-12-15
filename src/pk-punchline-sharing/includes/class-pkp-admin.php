@@ -583,6 +583,17 @@ final class PKP_Admin {
 		$grid_end = $last->modify('sunday this week');
 		$today = current_time('Y-m-d');
 		$month_label = wp_date('F Y', $first->getTimestamp());
+		$view = isset($_GET['view']) ? sanitize_key(wp_unslash((string) $_GET['view'])) : 'calendar';
+		if (!in_array($view, ['calendar', 'upcoming', 'published'], true)) {
+			$view = 'calendar';
+		}
+		$pub_month = isset($_GET['pub_month']) ? sanitize_text_field(wp_unslash((string) $_GET['pub_month'])) : current_time('Y-m');
+		if (!preg_match('/^[0-9]{4}-[0-9]{2}$/', $pub_month)) {
+			$pub_month = current_time('Y-m');
+		}
+		$pub_page = isset($_GET['pub_page']) ? max(1, (int) $_GET['pub_page']) : 1;
+		$future_total = (int) wp_count_posts(PKP_CPT::TYPE)->future;
+		$published_total = (int) wp_count_posts(PKP_CPT::TYPE)->publish;
 		?>
 		<div class="wrap pkp-wrap">
 			<h1 class="wp-heading-inline">WP PK Punchline <span class="pkp-version">v<?php echo esc_html(PKP_VERSION); ?></span></h1>
@@ -626,11 +637,18 @@ final class PKP_Admin {
 				<a class="pkp-health-link" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline-settings')); ?>">Configurer</a>
 			</div>
 
+			<nav class="nav-tab-wrapper pkp-view-tabs" aria-label="Vues du calendrier">
+				<a class="nav-tab <?php echo $view === 'calendar' ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=calendar&month=' . $month)); ?>">Calendrier</a>
+				<a class="nav-tab <?php echo $view === 'upcoming' ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=upcoming')); ?>">Prochaines punchlines <span class="pkp-tab-count"><?php echo esc_html((string) $future_total); ?></span></a>
+				<a class="nav-tab <?php echo $view === 'published' ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=published&pub_month=' . $pub_month)); ?>">Dernières publiées <span class="pkp-tab-count"><?php echo esc_html((string) $published_total); ?></span></a>
+			</nav>
+
+			<?php if ($view === 'calendar') : ?>
 			<div class="pkp-calendar-nav">
-				<a class="button" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&month=' . $prev)); ?>">&larr; Précédent</a>
+				<a class="button" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=calendar&month=' . $prev)); ?>">&larr; Précédent</a>
 				<strong class="pkp-calendar-title"><?php echo esc_html(ucfirst($month_label)); ?></strong>
-				<a class="button" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&month=' . $next)); ?>">Suivant &rarr;</a>
-				<a class="button button-link" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline')); ?>">Aujourd’hui</a>
+				<a class="button" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=calendar&month=' . $next)); ?>">Suivant &rarr;</a>
+				<a class="button button-link" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=calendar')); ?>">Aujourd’hui</a>
 			</div>
 
 			<?php if ($has_future) : ?>
@@ -697,12 +715,54 @@ final class PKP_Admin {
 					?>
 				</tbody>
 			</table>
-
-			<h2 class="pkp-section-title">Prochaines punchlines</h2>
-			<?php self::render_upcoming_table(); ?>
-
-			<h2 class="pkp-section-title">Dernières publiées</h2>
-			<?php self::render_recent_table(); ?>
+			<?php elseif ($view === 'upcoming') : ?>
+				<h2 class="pkp-section-title">Prochaines punchlines</h2>
+				<p class="description">Toutes les punchlines programmées, de la plus proche à la plus lointaine.</p>
+				<?php self::render_upcoming_table(); ?>
+			<?php else : ?>
+				<?php
+				$pub_first = new DateTimeImmutable($pub_month . '-01', $tz);
+				$pub_prev = $pub_first->modify('-1 month')->format('Y-m');
+				$pub_next = $pub_first->modify('+1 month')->format('Y-m');
+				$pub_label = wp_date('F Y', $pub_first->getTimestamp());
+				$pub_data = PKP_Scheduler::published_in_month($pub_month, $pub_page, 25);
+				$pub_base = admin_url('admin.php?page=pk-punchline&view=published&pub_month=' . $pub_month);
+				?>
+				<div class="pkp-calendar-nav pkp-published-nav">
+					<a class="button" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=published&pub_month=' . $pub_prev)); ?>">&larr; Mois précédent</a>
+					<strong class="pkp-calendar-title"><?php echo esc_html(ucfirst($pub_label)); ?></strong>
+					<a class="button" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=published&pub_month=' . $pub_next)); ?>">Mois suivant &rarr;</a>
+					<a class="button button-link" href="<?php echo esc_url(admin_url('admin.php?page=pk-punchline&view=published&pub_month=' . current_time('Y-m'))); ?>">Mois courant</a>
+					<form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" class="pkp-month-form">
+						<input type="hidden" name="page" value="pk-punchline">
+						<input type="hidden" name="view" value="published">
+						<input type="month" name="pub_month" value="<?php echo esc_attr($pub_month); ?>" aria-label="Mois à afficher">
+						<button type="submit" class="button">Afficher</button>
+					</form>
+				</div>
+				<p class="description pkp-published-meta">
+					<?php echo esc_html((string) $pub_data['total']); ?> punchline(s) publiée(s) en <?php echo esc_html($pub_label); ?> — 25 par page.
+					<?php if ($pub_data['pages'] > 1) : ?>
+						Page <?php echo esc_html((string) $pub_page); ?> / <?php echo esc_html((string) $pub_data['pages']); ?>.
+					<?php endif; ?>
+				</p>
+				<?php self::render_recent_table($pub_data['ids']); ?>
+				<?php if ($pub_data['pages'] > 1) : ?>
+					<div class="tablenav"><div class="tablenav-pages">
+						<?php
+						echo wp_kses_post((string) paginate_links([
+							'base' => $pub_base . '&pub_page=%#%',
+							'format' => '',
+							'current' => $pub_page,
+							'total' => (int) $pub_data['pages'],
+							'mid_size' => 1,
+							'prev_text' => '&larr;',
+							'next_text' => '&rarr;',
+						]));
+						?>
+					</div></div>
+				<?php endif; ?>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -729,7 +789,7 @@ final class PKP_Admin {
 	}
 
 	private static function render_upcoming_table(): void {
-		$ids = PKP_Scheduler::upcoming(12);
+		$ids = PKP_Scheduler::upcoming(0);
 		if (!$ids) {
 			echo '<p class="pkp-empty">Aucune punchline programmée. <a href="' . esc_url(admin_url('admin.php?page=pk-punchline-edit')) . '">Ajouter la première</a>.</p>';
 			return;
@@ -761,10 +821,9 @@ final class PKP_Admin {
 		echo '</tbody></table>';
 	}
 
-	private static function render_recent_table(): void {
-		$ids = PKP_Scheduler::recent(6);
+	private static function render_recent_table(array $ids): void {
 		if (!$ids) {
-			echo '<p class="pkp-empty">Aucune publication pour le moment.</p>';
+			echo '<p class="pkp-empty">Aucune punchline publiée sur ce mois.</p>';
 			return;
 		}
 		echo '<table class="widefat striped pkp-table"><thead><tr>';

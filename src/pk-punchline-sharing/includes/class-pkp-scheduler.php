@@ -1001,12 +1001,42 @@ final class PKP_Scheduler {
 			'post_type' => PKP_CPT::TYPE,
 			'post_status' => 'future',
 			'fields' => 'ids',
-			'posts_per_page' => max(1, $limit),
+			'posts_per_page' => $limit > 0 ? max(1, $limit) : -1,
 			'no_found_rows' => true,
 			'orderby' => 'date',
 			'order' => 'ASC',
 		]);
 		return array_map('intval', $q->posts);
+	}
+
+	/**
+	 * Punchlines publiées sur un mois calendaire complet (pagination 25 par défaut).
+	 *
+	 * @return array{ids:int[],total:int,pages:int}
+	 */
+	public static function published_in_month(string $month, int $page = 1, int $per_page = 25): array {
+		$tz = self::tz();
+		$first = new DateTimeImmutable($month . '-01', $tz);
+		$last = $first->modify('last day of this month');
+		$q = new WP_Query([
+			'post_type' => PKP_CPT::TYPE,
+			'post_status' => 'publish',
+			'fields' => 'ids',
+			'posts_per_page' => max(1, $per_page),
+			'paged' => max(1, $page),
+			'orderby' => 'date',
+			'order' => 'DESC',
+			'date_query' => [[
+				'after' => $first->format('Y-m-d 00:00:00'),
+				'before' => $last->format('Y-m-d 23:59:59'),
+				'inclusive' => true,
+			]],
+		]);
+		return [
+			'ids' => array_map('intval', $q->posts),
+			'total' => (int) $q->found_posts,
+			'pages' => (int) $q->max_num_pages,
+		];
 	}
 
 	/**
