@@ -13,6 +13,27 @@ const NAMESPACE = 'pksocialsharing/v1';
 const POLL_INTERVAL_MS = 30000;
 const ERROR_BACKOFF_MS = 60000;
 const TASK_SPACE = 'pk-medium-runner';
+const PUBLISHED_STATE = process.env.PK_MEDIUM_PUBLISHED_STATE || path.join(process.env.HOME || '/root', '.local', 'run', 'medium-published-times.json');
+const ROLLING_WINDOW_MS = 24 * 60 * 60 * 1000;
+const LIMIT_MARGIN_MS = 60 * 1000;
+
+function loadPublishedTimes() {
+	try {
+		const items = JSON.parse(fs.readFileSync(PUBLISHED_STATE, 'utf8'));
+		return Array.isArray(items) ? items.filter((t) => Number.isFinite(Number(t))).map(Number) : [];
+	} catch (_) {
+		return [];
+	}
+}
+
+function savePublishedTimes(times) {
+	fs.mkdirSync(path.dirname(PUBLISHED_STATE), { recursive: true });
+	fs.writeFileSync(PUBLISHED_STATE, JSON.stringify(times));
+}
+
+function prunePublishedTimes(times, now = Date.now()) {
+	return times.filter((t) => now - t < ROLLING_WINDOW_MS).sort((a, b) => a - b);
+}
 
 function log(message) {
 	const line = `[${new Date().toISOString()}] ${message}`;
@@ -353,6 +374,11 @@ async function daemon() {
 	const localDailyLimit = Math.max(1, Number(config.daily_limit || 5));
 	let lastLimitCheck = 0;
 	let limitReached = false;
+	// Medium applique une limite glissante de 5 stories/24 h (pas calendaire).
+	// Sans ce garde-fou, le daemon réessaie au passage de minuit, déclenche la
+	// limite Medium et retire les posts de la queue (« brouillon conservé »).
+	let publishedTimes = prunePublishedTimes(loadPublishedTimes());
+	savePublishedTimes(publishedTimes);
 
 	if (fs.existsSync(KILL_SWITCH)) {
 		log(`KILL SWITCH actif (${KILL_SWITCH}) — arrêt.`);
@@ -375,6 +401,15 @@ async function daemon() {
 					if (limitReached) log(`RIEN (daily_limit local ${sharedToday}/${localDailyLimit})`);
 				}
 			}
+			const now = Date.now();
+			publishedTimes = prunePublishedTimes(publishedTimes, now);
+			if (publishedTimes.length >= localDailyLimit) {
+				const nextSlot = publishedTimes[publishedTimes.length - localDailyLimit] + ROLLING_WINDOW_MS + LIMIT_MARGIN_MS;
+				const waitMs = Math.max(1000, nextSlot - now);
+				log(`RIEN (limite Medium 24h locale ${publishedTimes.length}/${localDailyLimit}, prochain créneau ${new Date(nextSlot).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })})`);
+				await sleep(Math.min(waitMs, 5 * 60 * 1000));
+				continue;
+			}
 			if (limitReached) {
 				await sleep(5 * 60 * 1000);
 				continue;
@@ -387,6 +422,10 @@ async function daemon() {
 				continue;
 			}
 			const processed = await processNext(config, response.data);
+			if (processed) {
+				publishedTimes = prunePublishedTimes([...publishedTimes, Date.now()]);
+				savePublishedTimes(publishedTimes);
+			}
 			lastLimitCheck = 0;
 			if (!processed) await sleep(ERROR_BACKOFF_MS);
 			// dès qu'un post est traité, on reboucle tout de suite au cas où la queue contient plusieurs posts

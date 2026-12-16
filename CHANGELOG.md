@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.45] - 2026-12-16
+
+### Fixed
+- Runner Medium (`pk-medium-runner.js`) : limite **24 h glissante** de Medium suivie par horodatages locaux (`~/.local/run/medium-published-times.json`) au lieu du seul compteur calendaire WordPress. Le daemon attend le prochain créneau libéré (ex. 11:19) au lieu de retenter à minuit et de retirer les posts de la queue en « brouillon conservé ».
+
 ## [2026.12.44] - 2026-12-16
 
 ### Fixed
