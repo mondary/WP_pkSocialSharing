@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.33
+Stable tag: 2026.12.34
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -216,6 +216,9 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.34 =
+* X : retrait automatique des liens `x.com` / `twitter.com` avant découpage et publication (API ou runner navigateur), pour ne jamais reposter un lien de citation.
 
 = 2026.12.33 =
 * X : publication des punchlines via le runner navigateur local ego-browser (sans crédits API), file REST `x-browser/next|progress|done|release|status`, reprise des threads, réglages « Runner navigateur » et mode `x.mode = browser` dans `/status`.

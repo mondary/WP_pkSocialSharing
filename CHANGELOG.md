@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.44] - 2026-12-16
+
+### Fixed
+- PK Punchline Sharing 2026.12.34 : les liens `x.com` / `twitter.com` sont retirés du texte avant découpage et publication X (`PKP_X::strip_x_links`) aussi bien via l’API que via le runner navigateur, y compris dans les aperçus de thread.
+
 ## [2026.12.43] - 2026-12-16
 
 ### Added

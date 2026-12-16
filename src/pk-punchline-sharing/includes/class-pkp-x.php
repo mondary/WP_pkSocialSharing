@@ -151,6 +151,18 @@ final class PKP_X {
 	}
 
 	/**
+	 * Retire les liens x.com/twitter.com du texte publié sur X.
+	 * Un lien de citation dans une punchline ne doit pas être reposté.
+	 */
+	public static function strip_x_links(string $text): string {
+		$text = str_replace(["\r\n", "\r"], "\n", $text);
+		$text = preg_replace('~(?<![\w/])(?:https?://)?(?:www\.|mobile\.)?(?:x|twitter)\.com(?:/[^\s]*)?~i', '', $text);
+		$text = preg_replace('/^[ \t]+$/m', '', (string) $text);
+		$text = preg_replace("/\n{3,}/", "\n\n", (string) $text);
+		return trim((string) $text);
+	}
+
+	/**
 	 * Publie un tweet unique ou un thread si le texte dépasse la limite.
 	 *
 	 * @param int    $punchline_id
@@ -158,7 +170,7 @@ final class PKP_X {
 	 * @return array{id:string,url:string,thread?:bool,count?:int}|WP_Error
 	 */
 	public static function publish(int $punchline_id, string $text) {
-		$text = trim($text);
+		$text = trim(self::strip_x_links($text));
 		if ($text === '') {
 			return new WP_Error('pkp_x_empty', 'Texte X vide.');
 		}
@@ -194,7 +206,7 @@ final class PKP_X {
 	 * @return string[]
 	 */
 	public static function split_thread(string $text, int $limit = 0): array {
-		$text = trim(str_replace(["\r\n", "\r"], "\n", $text));
+		$text = trim(self::strip_x_links($text));
 		if ($text === '') {
 			return [];
 		}
