@@ -44,6 +44,7 @@ final class PKP_CPT {
 	const META_X_THREAD_INDEX = '_pkp_x_thread_index';
 	const META_X_THREAD_COUNT = '_pkp_x_thread_count';
 	const META_X_IMAGE_ATTACHED = '_pkp_x_image_attached';
+	const META_X_BROWSER_CLAIMED_AT = '_pkp_x_browser_claimed_at';
 
 	const META_RETRY_AFTER = '_pkp_retry_after';
 	const META_DONE_AT = '_pkp_done_at';
@@ -236,5 +237,6 @@ final class PKP_CPT {
 		delete_post_meta($id, self::META_X_THREAD_INDEX);
 		delete_post_meta($id, self::META_X_THREAD_COUNT);
 		delete_post_meta($id, self::META_X_IMAGE_ATTACHED);
+		delete_post_meta($id, self::META_X_BROWSER_CLAIMED_AT);
 	}
 }

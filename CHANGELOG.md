@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026.12.43] - 2026-12-16
+
+### Added
+- PK Punchline Sharing : publication X via **runner navigateur** `ego-browser` (zéro crédit API) — classe `PKP_X_Browser`, file REST `pkpunchline/v1/x-browser/{next,progress,done,release,status}` authentifiée par token, reprise des threads et pièce jointe sur le premier tweet, réglages `x_browser_enabled` / `x_browser_runner_token` (section « Runner navigateur » dans Réglages → Réseaux + génération de token), `x.mode = browser` et bloc `x_browser` dans `/status`.
+- Runner local `src/tools/runner/pk-punchline-x-runner.js` (config `~/.config/pk-punchline-x-runner.json`, exemple fourni) et service launchd `com.pk.punchline-x-runner.plist` (vérification à H:05 de 9h à 20h, rattrapage au réveil), avec script `runnerctl.sh` et log dédié.
+
+### Changed
+- PK Punchline Sharing : en mode navigateur, le scheduler n’appelle plus l’API X payante et ne relance plus X automatiquement côté WordPress ; le runner réclame les punchlines `pending`/`error`, la relance manuelle `RELANCER <ID> X` préserve la progression d’un thread en cours et le bot répond « en attente de publication (runner navigateur) » pour un statut `pending`/`sending`.
+- Plugin PK Punchline Sharing en version 2026.12.33 (changelog plugin inclus), dépôt en 2026.12.43.
+
 ## [2026.12.42] - 2026-12-15
 
 ### Changed

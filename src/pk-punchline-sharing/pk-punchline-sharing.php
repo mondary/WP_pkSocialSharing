@@ -3,7 +3,7 @@
  * Plugin Name: PK Punchline Sharing
  * Plugin URI: https://github.com/mondary/WP_PKSocialSharing
  * Description: Programme une punchline par jour et la publie sur LinkedIn en français et sur X en anglais.
- * Version: 2026.12.32
+ * Version: 2026.12.33
  * Author: cmondary
  * Author URI: https://github.com/mondary
  * Text Domain: pk-punchline-sharing
@@ -17,7 +17,7 @@ if (!defined('ABSPATH')) {
 	exit;
 }
 
-define('PKP_VERSION', '2026.12.32');
+define('PKP_VERSION', '2026.12.33');
 define('PKP_FILE', __FILE__);
 define('PKP_DIR', plugin_dir_path(__FILE__));
 define('PKP_URL', plugin_dir_url(__FILE__));
@@ -27,6 +27,7 @@ require_once PKP_DIR . 'includes/class-pkp-cpt.php';
 require_once PKP_DIR . 'includes/class-pkp-translator.php';
 require_once PKP_DIR . 'includes/class-pkp-linkedin.php';
 require_once PKP_DIR . 'includes/class-pkp-x.php';
+require_once PKP_DIR . 'includes/class-pkp-x-browser.php';
 require_once PKP_DIR . 'includes/class-pkp-scheduler.php';
 require_once PKP_DIR . 'includes/class-pkp-backup.php';
 require_once PKP_DIR . 'includes/class-pkp-reflections.php';

@@ -3,6 +3,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 X_PLIST="$HOME/Library/LaunchAgents/com.pk.x-runner.plist"
+PUNCHLINE_PLIST="$HOME/Library/LaunchAgents/com.pk.punchline-x-runner.plist"
 MEDIUM_PLIST="$HOME/Library/LaunchAgents/com.pk.medium-runner.plist"
 KILL_SWITCH="$HOME/.config/pk-runners.disabled"
 USER_ID=$(id -u)
@@ -12,6 +13,7 @@ case "${1:-status}" in
         echo "Démarrage des runners..."
         rm -f "$KILL_SWITCH"
         launchctl bootstrap gui/$USER_ID "$X_PLIST" 2>/dev/null || true
+        [ -f "$PUNCHLINE_PLIST" ] && launchctl bootstrap gui/$USER_ID "$PUNCHLINE_PLIST" 2>/dev/null || true
         launchctl bootstrap gui/$USER_ID "$MEDIUM_PLIST" 2>/dev/null || true
         sleep 2
         $0 status
@@ -21,6 +23,7 @@ case "${1:-status}" in
         mkdir -p "$(dirname "$KILL_SWITCH")"
         touch "$KILL_SWITCH"
         launchctl bootout gui/$UID/com.pk.x-runner 2>/dev/null || true
+        launchctl bootout gui/$UID/com.pk.punchline-x-runner 2>/dev/null || true
         launchctl bootout gui/$UID/com.pk.medium-runner 2>/dev/null || true
         sleep 1
         echo "Runners arrêtés. Kill switch actif."
@@ -38,6 +41,14 @@ case "${1:-status}" in
         launchctl kickstart -k "gui/$USER_ID/com.pk.x-runner"
         echo "Runner X déclenché immédiatement."
         ;;
+    run-punchline)
+        if [[ -f "$KILL_SWITCH" ]]; then
+            echo "Kill switch actif. Démarre les runners avant de lancer la queue X punchline."
+            exit 1
+        fi
+        launchctl kickstart -k "gui/$USER_ID/com.pk.punchline-x-runner"
+        echo "Runner X punchline déclenché immédiatement."
+        ;;
     run-medium)
         if [[ -f "$KILL_SWITCH" ]]; then
             echo "Kill switch actif. Démarre les runners avant de lancer la queue Medium."
@@ -53,10 +64,10 @@ case "${1:-status}" in
             echo "Kill switch : inactif"
         fi
         echo "Statut launchd :"
-        launchctl list | grep -E "com.pk\.(x-runner|medium-runner)" || echo "Aucun runner chargé."
+        launchctl list | grep -E "com.pk\.(x-runner|punchline-x-runner|medium-runner)" || echo "Aucun runner chargé."
         echo ""
         echo "Processus actifs :"
-        ps aux | grep -E "pk-(x-runner|medium-runner)" | grep -v grep || echo "Aucun processus."
+        ps aux | grep -E "pk-(punchline-x-runner|x-runner|medium-runner)" | grep -v grep || echo "Aucun processus."
         ;;
     posts)
         CONFIG="$HOME/.config/pk-x-runner.json"
@@ -161,9 +172,10 @@ if pending:
     logs)
         case "${2:-all}" in
             x) tail -f ~/.local/log/pk-x-runner.log ~/.local/log/pk-x-runner.err 2>/dev/null ;;
+            punchline) tail -f ~/.local/log/pk-punchline-x-runner.log 2>/dev/null ;;
             medium) tail -f ~/.local/log/pk-medium-runner.log ~/.local/log/pk-medium-runner.err 2>/dev/null ;;
             all) tail -f ~/.local/log/pk-*-runner.log ~/.local/log/pk-*-runner.err 2>/dev/null ;;
-            *) echo "Usage: $0 logs [x|medium|all]" ;;
+            *) echo "Usage: $0 logs [x|punchline|medium|all]" ;;
         esac
         ;;
     enable)
@@ -171,7 +183,7 @@ if pending:
         echo "Kill switch retiré. Utilise '$0 start' pour charger les runners."
         ;;
     *)
-        echo "Usage: $0 {start|stop|restart|run-x|run-medium|status|posts [limite]|check|logs [x|medium|all]|enable}"
+        echo "Usage: $0 {start|stop|restart|run-x|run-punchline|run-medium|status|posts [limite]|check|logs [x|punchline|medium|all]|enable}"
         exit 1
         ;;
 esac

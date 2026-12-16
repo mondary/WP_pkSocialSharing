@@ -300,6 +300,8 @@ final class PKP_Admin {
 			$status = PKP_CPT::network_status($id, $network);
 			if ($status === 'ok') {
 				self::flash('success', 'Relance ' . ($network === 'linkedin' ? 'LinkedIn' : 'X') . ' réussie.');
+			} elseif (in_array($status, ['pending', 'sending'], true)) {
+				self::flash('success', 'Relance ' . ($network === 'linkedin' ? 'LinkedIn' : 'X') . ' mise en file d’attente pour le runner navigateur.');
 			} else {
 				$error = PKP_CPT::share_error($id, $network);
 				self::flash('error', 'Relance ' . ($network === 'linkedin' ? 'LinkedIn' : 'X') . ' échouée' . ($error !== '' ? ' : ' . $error : '.'));
@@ -354,6 +356,17 @@ final class PKP_Admin {
 			self::flash('success', 'Section Réflexions supprimée : ' . (int) $res['reflections'] . ' page(s), ' . (int) $res['flags'] . ' marqueur(s).');
 			self::redirect('pk-punchline-settings', ['tab' => 'reflexions']);
 		}
+		if ($do === 'generate_x_token') {
+			try {
+				$token = bin2hex(random_bytes(24));
+			} catch (Throwable $e) {
+				$token = wp_generate_password(48, false, false);
+			}
+			PKP_Store::update(['x_browser_runner_token' => $token]);
+			PKP_Store::log('Token runner X généré.');
+			self::flash('success', 'Token runner X généré. Copie-le dans ~/.config/pk-punchline-x-runner.json.');
+			self::redirect('pk-punchline-settings', ['tab' => 'reseaux']);
+		}
 		if ($do === 'backup_now') {
 			$res = PKP_Backup::snapshot('manual');
 			if (is_wp_error($res)) {
@@ -383,13 +396,16 @@ final class PKP_Admin {
 
 		$string_keys = [
 			'linkedin_author_urn', 'linkedin_visibility', 'linkedin_version',
-			'linkedin_client_id', 'x_api_key',
+			'linkedin_client_id', 'x_api_key', 'x_browser_runner_token',
 			'translate_gemini_model', 'translate_mymemory_email',
 		];
 		foreach ($string_keys as $key) {
 			if (array_key_exists($key, $post)) {
 				$patch[$key] = sanitize_text_field((string) $post[$key]);
 			}
+		}
+		if (array_key_exists('x_browser_runner_token', $patch)) {
+			$patch['x_browser_runner_token'] = preg_replace('/[^a-zA-Z0-9]/', '', (string) $patch['x_browser_runner_token']);
 		}
 
 		$secret_keys = [
@@ -406,6 +422,7 @@ final class PKP_Admin {
 		if ($tab === 'reseaux') {
 			$patch['linkedin_enabled'] = empty($post['linkedin_enabled']) ? 0 : 1;
 			$patch['x_enabled'] = empty($post['x_enabled']) ? 0 : 1;
+			$patch['x_browser_enabled'] = empty($post['x_browser_enabled']) ? 0 : 1;
 		}
 
 		if (array_key_exists('translate_provider', $post)) {
@@ -1599,6 +1616,20 @@ final class PKP_Admin {
 					</table>
 					<p><button type="submit" class="button button-primary">Enregistrer</button>
 					<button type="submit" class="button" name="pkp_do" value="test_x" formnovalidate>Tester X</button></p>
+
+					<h2>X — Runner navigateur (sans crédits API)</h2>
+					<p class="description">Un runner local (Mac via <code>launchd</code>) interroge WordPress et publie les punchlines X dans un espace de navigation isolé ego-browser (session X existante, aucun crédit API). Voir <code>src/tools/runner/README.md</code>.</p>
+					<label class="pkp-check"><input type="hidden" name="pkp[x_browser_enabled]" value="0"><input type="checkbox" name="pkp[x_browser_enabled]" value="1" <?php checked(1, (int) $opt['x_browser_enabled']); ?>> Publier sur X via le runner navigateur (au lieu de l’API)</label>
+					<table class="form-table">
+						<tr>
+							<th>Runner Token</th>
+							<td>
+								<input type="text" class="regular-text" name="pkp[x_browser_runner_token]" value="<?php echo esc_attr((string) $opt['x_browser_runner_token']); ?>" placeholder="— non généré —">
+								<button type="submit" class="button" name="pkp_do" value="generate_x_token" formnovalidate>Générer / Régénérer</button>
+								<p class="description">À recopier dans <code>~/.config/pk-punchline-x-runner.json</code>. État : <strong><?php echo PKP_X_Browser::ready() ? 'prêt' : 'incomplet'; ?></strong>.</p>
+							</td>
+						</tr>
+					</table>
 				</form>
 
 			<?php elseif ($tab === 'traduction') : ?>

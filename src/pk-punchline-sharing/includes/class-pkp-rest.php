@@ -17,6 +17,7 @@ final class PKP_REST {
 	const NS = 'pkpunchline/v1';
 
 	public static function register_routes(): void {
+		PKP_X_Browser::register_routes();
 		register_rest_route(self::NS, '/ingest', [
 			'methods' => 'POST',
 			'permission_callback' => [__CLASS__, 'can_manage'],
@@ -435,9 +436,17 @@ final class PKP_REST {
 			],
 			'x' => [
 				'enabled' => (int) PKP_Store::effective('x_enabled') === 1,
-				'ready' => $x_ready,
-				'label' => PKP_X::label(),
-				'source' => PKP_Store::source('x_api_key'),
+				'ready' => PKP_X_Browser::enabled() ? PKP_X_Browser::ready() : $x_ready,
+				'label' => PKP_X_Browser::enabled()
+					? (PKP_X_Browser::ready() ? 'Runner navigateur' : 'Runner navigateur (token manquant)')
+					: PKP_X::label(),
+				'source' => PKP_X_Browser::enabled() ? 'local' : PKP_Store::source('x_api_key'),
+				'mode' => PKP_X_Browser::enabled() ? 'browser' : 'api',
+			],
+			'x_browser' => [
+				'enabled' => PKP_X_Browser::enabled(),
+				'ready' => PKP_X_Browser::ready(),
+				'token_configured' => PKP_X_Browser::token() !== '',
 			],
 			'translator' => [
 				'ready' => $tr_ready,
@@ -776,10 +785,13 @@ final class PKP_REST {
 			$params = $request->get_params();
 		}
 		$patch = [];
-		foreach (['linkedin_enabled', 'x_enabled', 'one_per_day', 'log_enabled', 'dry_run', 'site_reflections_enabled'] as $key) {
+		foreach (['linkedin_enabled', 'x_enabled', 'x_browser_enabled', 'one_per_day', 'log_enabled', 'dry_run', 'site_reflections_enabled'] as $key) {
 			if (array_key_exists($key, $params)) {
 				$patch[$key] = empty($params[$key]) ? 0 : 1;
 			}
+		}
+		if (array_key_exists('x_browser_runner_token', $params)) {
+			$patch['x_browser_runner_token'] = preg_replace('/[^a-zA-Z0-9]/', '', (string) $params['x_browser_runner_token']);
 		}
 		if (array_key_exists('site_reflections_enabled', $patch)
 			&& (int) $patch['site_reflections_enabled'] !== (int) PKP_Store::effective('site_reflections_enabled')) {
@@ -816,6 +828,8 @@ final class PKP_REST {
 			'one_per_day' => (int) PKP_Store::effective('one_per_day'),
 			'dry_run' => (int) PKP_Store::effective('dry_run'),
 			'site_reflections_enabled' => (int) PKP_Store::effective('site_reflections_enabled'),
+			'x_browser_enabled' => (int) PKP_Store::effective('x_browser_enabled'),
+			'x_browser_ready' => PKP_X_Browser::ready(),
 			'slots' => PKP_Store::slots(),
 		], 200);
 	}

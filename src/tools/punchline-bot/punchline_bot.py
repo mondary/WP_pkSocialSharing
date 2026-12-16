@@ -820,6 +820,8 @@ def retry_reply_message(job, result):
             lines.append(f"{label} : publié ✅" + (f" — {url}" if url else ""))
         elif status == "disabled":
             lines.append(f"{label} : désactivé pour cette punchline")
+        elif status in ("pending", "sending"):
+            lines.append(f"{label} : en attente de publication (runner navigateur)")
         else:
             lines.append(f"{label} : échec ❌" + (f" — {error}" if error else ""))
     lines.append("")

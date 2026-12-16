@@ -4,7 +4,7 @@
 
 [🇬🇧 EN](README_en.md) · [🇫🇷 FR](README.md)
 
-Version **2026.12.42** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.43** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
 
 ✨ WordPress plugin to automatically or manually share posts to LinkedIn, X, Facebook, Instagram, Threads, and Medium.
 
@@ -87,6 +87,13 @@ dry-run), daily backups and the public `/reflexions/` section.
 - Full agent procedure (operations, 422 “Aucun créneau libre” incident, requeueing
   failed jobs, FTP deployment, version bump):
   `.agent/skills/pk/pkwp-punchline-sharing/SKILL.md`.
+- X publishing: **browser runner** mode (`x_browser_enabled`,
+  `x_browser_runner_token`) through `ego-browser`, with no API credits. The
+  `pkpunchline/v1/x-browser/{next,progress,done,release,status}` REST queue is
+  consumed by `src/tools/runner/pk-punchline-x-runner.js` (config
+  `~/.config/pk-punchline-x-runner.json`, launchd `com.pk.punchline-x-runner`),
+  publishing threads and images with duplicate-safe resume. The legacy X API
+  remains available when browser mode is disabled.
 - Scheduling: `days_ahead` (default 365 days, up to 3650 via
   `POST /wp-json/pkpunchline/v1/settings`, or the “Jours d’avance” field in
   Settings → Planification). An explicit date (`DATE:` in the email or REST

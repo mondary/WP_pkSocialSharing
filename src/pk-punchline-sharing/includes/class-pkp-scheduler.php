@@ -689,6 +689,7 @@ final class PKP_Scheduler {
 			]],
 		]);
 		$max = max(1, (int) PKP_Store::effective('max_attempts'));
+		$x_browser = PKP_X_Browser::enabled();
 		foreach ($q->posts as $id) {
 			$id = (int) $id;
 			$retry_after = (int) get_post_meta($id, PKP_CPT::META_RETRY_AFTER, true);
@@ -707,7 +708,7 @@ final class PKP_Scheduler {
 			$li_stuck = $li === 'sending' && $li_at > 0 && (time() - $li_at) > 30 * MINUTE_IN_SECONDS;
 			$x_stuck = $x === 'sending' && $x_at > 0 && (time() - $x_at) > 30 * MINUTE_IN_SECONDS;
 			$need_li = (in_array($li, ['error', 'pending'], true) || $li_stuck) && $li_attempts < $max;
-			$need_x = !$x_credits_blocked && (in_array($x, ['error', 'pending'], true) || $x_stuck) && $x_attempts < $max;
+			$need_x = !$x_browser && !$x_credits_blocked && (in_array($x, ['error', 'pending'], true) || $x_stuck) && $x_attempts < $max;
 			if ($need_li || $need_x) {
 				self::publish_networks($id);
 			}
@@ -820,7 +821,12 @@ final class PKP_Scheduler {
 
 		if ($x_on && ($only === '' || $only === 'x')) {
 			$status = PKP_CPT::network_status($id, 'x');
-			if ($dry_run) {
+			if (!$dry_run && PKP_X_Browser::enabled()) {
+				// Mode navigateur : le runner local publie sans crédits API.
+				if (!in_array($status, ['ok', 'disabled'], true) && get_post_meta($id, PKP_CPT::META_X_STATUS, true) === '') {
+					update_post_meta($id, PKP_CPT::META_X_STATUS, 'pending');
+				}
+			} elseif ($dry_run) {
 				if (!in_array($status, ['ok', 'skipped', 'disabled'], true)) {
 					$text_en = self::resolve_english($id, $text_fr);
 					if (is_wp_error($text_en)) {
@@ -910,7 +916,7 @@ final class PKP_Scheduler {
 	 *
 	 * @return string|WP_Error
 	 */
-	private static function resolve_english(int $id, string $text_fr) {
+	public static function resolve_english(int $id, string $text_fr) {
 		$manual = PKP_CPT::en($id);
 		$is_auto = (int) get_post_meta($id, PKP_CPT::META_TEXT_EN_AUTO, true) === 1;
 		$hash = (string) get_post_meta($id, PKP_CPT::META_X_TEXT_HASH, true);
@@ -950,7 +956,16 @@ final class PKP_Scheduler {
 		if (!in_array($network, ['linkedin', 'x'], true)) {
 			return new WP_Error('pkp_bad_network', 'Réseau inconnu.');
 		}
-		PKP_CPT::reset_network($id, $network);
+		$preserve_x_thread = $network === 'x'
+			&& PKP_X_Browser::enabled()
+			&& PKP_X_Browser::stored_thread_ids($id) !== [];
+		if ($preserve_x_thread) {
+			delete_post_meta($id, PKP_CPT::META_X_ERROR);
+			delete_post_meta($id, PKP_CPT::META_X_LOCK);
+			delete_post_meta($id, PKP_CPT::META_X_BROWSER_CLAIMED_AT);
+		} else {
+			PKP_CPT::reset_network($id, $network);
+		}
 		delete_post_meta($id, PKP_CPT::META_RETRY_AFTER);
 		update_post_meta($id, $network === 'linkedin' ? PKP_CPT::META_LI_STATUS : PKP_CPT::META_X_STATUS, 'pending');
 		self::publish_networks($id, $network, false);

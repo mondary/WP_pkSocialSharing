@@ -5,6 +5,11 @@ conçu pour les agents. Le runner publie dans un **espace de navigation isolé**
 hérite de la session X de ton navigateur principal : pas de fenêtre qui squatte ton
 écran, pas de vol de focus, pas de navigateur dédié à maintenir.
 
+Le dossier contient deux runners X distincts :
+
+- `pk-x-runner.js` : articles WordPress du plugin **PK Social Auto Publisher** (namespace `pksocialsharing/v1`) ;
+- `pk-punchline-x-runner.js` : punchlines du plugin **PK Punchline Sharing** (namespace `pkpunchline/v1`, threads + image, reprise sans doublon). Voir la section « Runner X Punchline » plus bas.
+
 ```
 WP plugin  ──GET /next──►  ce runner  ──ego-browser──►  EgoLite (session X héritée)
             ◄──POST /done──            ◄──clic tweet──
@@ -121,6 +126,34 @@ Un clic gauche bascule directement l'état. Un clic droit ouvre les commandes et
 
 > ⚠️ **Legacy** : les runners actuels reposent sur ego-browser (macOS). La section
 > Linux ci-dessous décrit l'ancien moteur CDP/Chromium-Xvfb, conservée pour référence.
+
+## Runner X Punchline (PK Punchline Sharing)
+
+Publie les punchlines dont le statut X est `pending` ou `error` (y compris les
+échecs historiques HTTP 402) sans crédits API. Le plugin expose la file REST
+`pkpunchline/v1/x-browser/{next,progress,done,release,status}` avec le même
+header `X-PK-Runner-Token`. Le runner publie chaque tweet dans un espace de
+navigation isolé `pk-punchline-x-runner` (threads, image sur le premier tweet,
+reprise à partir de `post_ids`/`index` après une interruption).
+
+```bash
+# 1. Config (token généré dans WP PK Punchline → Réglages → Réseaux → Runner navigateur)
+cp src/tools/runner/pk-punchline-x-runner.config.example.json ~/.config/pk-punchline-x-runner.json
+chmod 600 ~/.config/pk-punchline-x-runner.json
+# 2. Test manuel
+node src/tools/runner/pk-punchline-x-runner.js
+tail -f ~/.local/log/pk-punchline-x-runner.log
+# 3. launchd (vérifie la file à H:05 de 9h à 20h, rattrapage au réveil)
+sed "s|__RUNNER_DIR__|$(pwd)/src/tools/runner|g" src/tools/runner/com.pk.punchline-x-runner.plist \
+  > ~/Library/LaunchAgents/com.pk.punchline-x-runner.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.pk.punchline-x-runner.plist
+```
+
+Réglages WordPress : activer « Publier sur X via le runner navigateur » et
+récopier le token dans `~/.config/pk-punchline-x-runner.json`. Le scheduler arrête
+alors d’appeler l’API X payante ; `POST /retry` (mail `RELANCER <ID> X`) remet la
+punchline en file `pending`. `GET /x-browser/status` indique `enabled`/`ready`/
+`token_configured`.
 
 ## Setup Linux headless (Debian/Ubuntu serveur) — LEGACY
 

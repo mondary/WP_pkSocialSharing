@@ -222,7 +222,10 @@ RELANCER 50576 X — relance X uniquement
 ```
 
 Le bot reconnaît ces commandes `RELANCER` / `RETRY`, appelle `POST /retry` et
-répond avec le résultat (URL publiée ou nouvelle erreur).
+répond avec le résultat (URL publiée ou nouvelle erreur). Quand X est publié par
+le runner navigateur (sans crédits API), la relance place X en file d’attente
+(statut `pending`) et la réponse indique « en attente de publication (runner
+navigateur) » ; le runner local publie ensuite le tweet ou le thread.
 
 ## Images
 

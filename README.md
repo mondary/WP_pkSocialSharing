@@ -4,7 +4,7 @@
 
 [🇫🇷 FR](README.md) · [🇬🇧 EN](README_en.md)
 
-Version **2026.12.42** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.43** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
 
 ✨ Plugin WordPress pour publier automatiquement ou manuellement les articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
 
@@ -87,6 +87,13 @@ dry-run), sauvegardes quotidiennes et section publique `/reflexions/`.
 - Procédure agent complète (exploitation, incident 422 « Aucun créneau libre »,
   remise en file des jobs, déploiement FTP, bump de version) :
   `.agent/skills/pk/pkwp-punchline-sharing/SKILL.md`.
+- Publication X : mode **runner navigateur** (`x_browser_enabled`, token
+  `x_browser_runner_token`) via `ego-browser`, sans crédits API. La file REST
+  `pkpunchline/v1/x-browser/{next,progress,done,release,status}` est consommée
+  par `src/tools/runner/pk-punchline-x-runner.js` (config
+  `~/.config/pk-punchline-x-runner.json`, launchd `com.pk.punchline-x-runner`),
+  qui publie threads et images avec reprise sans doublon. L’API X historique
+  reste disponible si le mode navigateur est désactivé.
 - Planification : `days_ahead` (365 jours par défaut, réglable jusqu’à 3650 par
   `POST /wp-json/pkpunchline/v1/settings`, ou champ « Jours d’avance » dans
   Réglages → Planification). Une date explicite (`DATE:` dans le mail ou `date`

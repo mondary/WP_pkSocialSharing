@@ -40,6 +40,8 @@ final class PKP_Store {
 			'x_api_secret' => '',
 			'x_access_token' => '',
 			'x_access_token_secret' => '',
+			'x_browser_enabled' => 0,
+			'x_browser_runner_token' => '',
 
 			'translate_provider' => '',
 			'translate_source_lang' => 'fr',
