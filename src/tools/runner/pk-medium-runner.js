@@ -149,9 +149,10 @@ function mediumScript(next, opts) {
 	// la session Medium est héritée du navigateur principal, pas de l'espace.
 	const taskSpaceName = `${TASK_SPACE}-${Date.now()}`;
 	return `
-const task = await useOrCreateTaskSpace(${JSON.stringify(taskSpaceName)})
+const task = await createTaskSpace(${JSON.stringify(taskSpaceName)})
 try {
-	await openOrReuseTab(${JSON.stringify(next.import_url)}, { wait: true, timeout: 60 })
+	const page = await task.newPage()
+	await page.goto(${JSON.stringify(next.import_url)}, { timeout: 60000 })
 	await wait(2)
 	// Medium affiche depuis début décembre une modale de consentement (Ketch)
 	// qui recouvre le champ d'import et intercepte clic et saisie.
@@ -201,7 +202,7 @@ try {
 	if (!typed) throw new Error('URL non insérée dans le champ Medium')
 
 	if (!${opts.autoclick}) {
-		await completeTaskSpace(task.id, { keep: true })
+		await task.finish({ keep: 'all' })
 		cliLog('RESULT ' + JSON.stringify({ ok: true, manual: true }))
 	} else {
 		await wait(${(opts.humanDelayMs / 1000).toFixed(2)})
@@ -287,11 +288,11 @@ try {
 				}
 			}
 		}
-		await completeTaskSpace(task.id, { keep: false })
+		await task.finish({ keep: [] })
 		cliLog('RESULT ' + JSON.stringify({ ok: true, medium_post_url: mediumPostUrl, editor_url: editorUrl }))
 	}
 } catch (e) {
-	try { await completeTaskSpace(task.id, { keep: false }) } catch (_) {}
+	try { await task.finish({ keep: [] }) } catch (_) {}
 	cliLog('RESULT ' + JSON.stringify({ ok: false, error: String(e && e.message || e) }))
 }
 `;

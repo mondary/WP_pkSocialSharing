@@ -66,9 +66,10 @@ async function wp(config, method, route, body) {
 function publishScript(draftId) {
 	const space = `pk-medium-draft-${draftId}-${Date.now()}`;
 	return `
-const task = await useOrCreateTaskSpace(${JSON.stringify(space)})
+const task = await createTaskSpace(${JSON.stringify(space)})
 try {
-	await openOrReuseTab('https://medium.com/p/${draftId}/edit', { wait: true, timeout: 60 })
+	const page = await task.newPage()
+	await page.goto('https://medium.com/p/${draftId}/edit', { timeout: 60000 })
 	await wait(3)
 	let publishMarked = false
 	const d1 = Date.now() + 20000
@@ -128,10 +129,10 @@ try {
 	const limitAfter = await js(String.raw\`(() => /maximum number of stories/i.test(document.body ? document.body.innerText : ''))()\`).catch(() => false)
 	if (limitAfter) throw new Error('LIMIT: maximum number of stories allowed in the past 24 hours')
 	if (/\\/(edit|submission|new)\\b/i.test(final.url || '')) throw new Error('publication non confirmée: ' + final.url)
-	await completeTaskSpace(task.id, { keep: false })
+	await task.finish({ keep: [] })
 	cliLog('RESULT ' + JSON.stringify({ ok: true, medium_post_url: final.url }))
 } catch (e) {
-	try { await completeTaskSpace(task.id, { keep: false }) } catch (_) {}
+	try { await task.finish({ keep: [] }) } catch (_) {}
 	const message = String(e && e.message || e)
 	cliLog('RESULT ' + JSON.stringify({ ok: false, error: message, limit: /^LIMIT:/.test(message) }))
 }
