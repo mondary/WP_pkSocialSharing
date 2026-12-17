@@ -57,12 +57,13 @@ async function wpCall(cfg, method, route, body) {
 
 function egoScript(intentUrl, autoclick, opts) {
 	return `
-const task = await useOrCreateTaskSpace('${TASK_SPACE}')
+const task = await createTaskSpace('${TASK_SPACE}-' + Date.now())
 try {
-	await openOrReuseTab(${JSON.stringify(intentUrl)}, { wait: true, timeout: 60 })
+	const page = await task.newPage()
+	await page.goto(${JSON.stringify(intentUrl)}, { timeout: 60000 })
 	await wait(${opts.humanDelaySec.toFixed(2)})
 	if (!${autoclick}) {
-		await completeTaskSpace(task.id, { keep: true })
+		await task.finish({ keep: 'all' })
 		cliLog('RESULT ' + JSON.stringify({ ok: true, manual: true }))
 	} else {
 		let clicked = false
@@ -87,10 +88,11 @@ try {
 			if (hit) return hit
 			return /\\/status\\/\\d+/.test(location.href) ? location.href : ''
 		})()\`)
-		await completeTaskSpace(task.id, { keep: false })
+		await task.finish({ keep: [] })
 		cliLog('RESULT ' + JSON.stringify({ ok: true, post_url: postUrl }))
 	}
 } catch (e) {
+	try { await task.finish({ keep: [] }) } catch (_) {}
 	cliLog('RESULT ' + JSON.stringify({ ok: false, error: String(e && e.message || e) }))
 }
 `;

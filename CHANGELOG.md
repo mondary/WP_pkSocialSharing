@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.46] - 2026-12-17
+
+### Fixed
+- Runners X navigateur (`pk-x-runner.js`, `pk-punchline-x-runner.js`) : après mise à jour Ego Lite, la page `p1` par défaut (`PK Web Memory` / `chrome://newtab`) n’est plus pilotable via CDP (`Not allowed`). Les runners créent désormais un espace et une nouvelle Page dédiés (`createTaskSpace` + `task.newPage()`), avec fermeture propre.
+- Runner Punchline X : recherche de l’ID du tweet publié avec rechargement périodique de la page (le tweet n’apparaissait pas toujours dans les 30 s), permettant de reprendre un thread interrompu sans doublon.
+
 ## [2026.12.45] - 2026-12-16
 
 ### Fixed

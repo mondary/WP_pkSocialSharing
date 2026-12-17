@@ -88,12 +88,10 @@ const fs = await import('node:fs/promises');
 const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim();
 const cleanForMatch = (s) => norm(String(s || '').split(/\\s+/).filter((w) => w.indexOf('http') !== 0).join(' ')).replace(/^[^A-Za-z0-9]+/, '');
 const prefixOf = (s) => { const c = cleanForMatch(s).slice(0, 60); return c || norm(s).slice(0, 60); };
-const existingSpace = (await listTaskSpaces()).find((s) => s.name === ${JSON.stringify(TASK_SPACE)} && s.ownership === 'agent');
-const task = existingSpace ? await taskSpace(existingSpace.id) : await taskSpace(${JSON.stringify(TASK_SPACE)});
+const task = await createTaskSpace(${JSON.stringify(TASK_SPACE)} + '-' + Date.now());
 let result = { ok: false, error: 'échec inconnu' };
 try {
-	const pages = await task.pages();
-	const page = pages[0] || await task.newPage();
+	const page = await task.newPage();
 	const postIds = cfg.postIds.slice();
 	let imageAttached = cfg.startIndex > 0 && !!cfg.imageUrl;
 	const wp = async (route, body) => {
@@ -164,22 +162,33 @@ try {
 		const mm = href.match(/^\\/([A-Za-z0-9_]+)$/);
 		return mm ? mm[1] : '';
 	});
-	const findStatusByPrefix = async (prefix, exclude) => {
-		const deadline = Date.now() + 30000;
+	const findStatusByPrefix = async (prefix, exclude, refreshUrl = '') => {
+		const deadline = Date.now() + 45000;
+		let lastReload = Date.now();
 		while (Date.now() < deadline) {
-			const id = await page.evaluate(({ prefix, exclude }) => {
-				const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim();
-				for (const a of document.querySelectorAll('article[data-testid="tweet"]')) {
-					if (!norm(a.innerText).includes(prefix)) continue;
-					const links = [...a.querySelectorAll('a[href*="/status/"]')].map((l) => l.href).filter((h) => /\\/status\\/\\d+$/.test(h));
-					for (const href of links) {
-						const id = (href.match(/\\/status\\/(\\d+)/) || [])[1] || '';
-						if (id && !exclude.includes(id)) return id;
+			let id = '';
+			try {
+				id = await page.evaluate(({ prefix, exclude }) => {
+					const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim();
+					for (const a of document.querySelectorAll('article[data-testid="tweet"]')) {
+						if (!norm(a.innerText).includes(prefix)) continue;
+						const links = [...a.querySelectorAll('a[href*="/status/"]')].map((l) => l.href).filter((h) => /\\/status\\/\\d+$/.test(h));
+						for (const href of links) {
+							const id = (href.match(/\\/status\\/(\\d+)/) || [])[1] || '';
+							if (id && !exclude.includes(id)) return id;
+						}
 					}
-				}
-				return '';
-			}, { prefix, exclude: exclude || [] });
+					return '';
+				}, { prefix, exclude: exclude || [] });
+			} catch (_) {}
 			if (id) return id;
+			if (refreshUrl && Date.now() - lastReload > 8000) {
+				try {
+					await page.goto(refreshUrl, { timeout: 60000 });
+					await page.waitForTimeout(1500);
+				} catch (_) {}
+				lastReload = Date.now();
+			}
 			await page.waitForTimeout(500);
 		}
 		throw new Error('identifiant du post X introuvable');
@@ -218,7 +227,7 @@ try {
 			const profileUrl = handle ? 'https://x.com/' + handle : 'https://x.com/home';
 			await page.goto(profileUrl, { timeout: 60000 });
 			await page.waitForTimeout(2500);
-			const id = await findStatusByPrefix(prefix, postIds);
+			const id = await findStatusByPrefix(prefix, postIds, profileUrl);
 			postIds[0] = id;
 			await wp('progress', { id: cfg.id, post_ids: postIds, thread_count: cfg.chunks.length });
 			continue;
@@ -242,7 +251,7 @@ try {
 		await page.waitForTimeout(parseFloat(cfg.delaySec) * 1000);
 		await clickPost();
 		await waitPosted();
-		const newId = await findStatusByPrefix(prefix, knownIds);
+		const newId = await findStatusByPrefix(prefix, knownIds, statusUrl);
 		postIds[i] = newId;
 		await wp('progress', { id: cfg.id, post_ids: postIds, thread_count: cfg.chunks.length });
 	}
