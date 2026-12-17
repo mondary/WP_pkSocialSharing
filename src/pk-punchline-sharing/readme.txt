@@ -4,7 +4,7 @@ Tags: linkedin, x, twitter, punchline, scheduling, social
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 2026.12.34
+Stable tag: 2026.12.35
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -216,6 +216,9 @@ HOUR: 11:00
 Ou deux blocs séparés par une ligne `---` (FR puis EN).
 
 == Changelog ==
+
+= 2026.12.35 =
+* Notifications : e-mail de feedback positif dans le fil du mail d’origine lorsqu’un échec LinkedIn/X précédemment signalé est rattrapé (cron/API ou runner navigateur X), avec URL publiée et éventuels réseaux encore en échec.
 
 = 2026.12.34 =
 * X : retrait automatique des liens `x.com` / `twitter.com` avant découpage et publication (API ou runner navigateur), pour ne jamais reposter un lien de citation.

@@ -571,6 +571,7 @@ final class PKP_Scheduler {
 		$new_notified = $notified;
 		$errors = [];
 		$new_errors = false;
+		$resolved = [];
 		foreach (['linkedin', 'x'] as $network) {
 			$status = PKP_CPT::network_status($id, $network);
 			if ($status === 'error') {
@@ -584,11 +585,17 @@ final class PKP_Scheduler {
 					$new_errors = true;
 				}
 			} else {
+				if ($status === 'ok' && isset($notified[$network])) {
+					$resolved[] = $network;
+				}
 				unset($new_notified[$network]);
 			}
 		}
 		if ($new_notified !== $notified) {
 			self::save_notified_failures($id, $new_notified);
+		}
+		if ($resolved) {
+			self::enqueue_success_notification($id, $resolved, $new_notified);
 		}
 		if (!$new_errors || !$errors) {
 			return;
@@ -624,6 +631,94 @@ final class PKP_Scheduler {
 		}
 		update_option('pkpunchline_notifications', array_values($queue), false);
 		PKP_Store::log('Notification d’échec mise en file pour #' . $id . ' (' . implode(', ', array_keys($errors)) . ').');
+	}
+
+	/**
+	 * Signale qu'un réseau précédemment en échec a finalement été publié
+	 * (rattrapage cron/API ou runner navigateur X).
+	 */
+	public static function notify_network_resolved(int $id, string $network): void {
+		if (!in_array($network, ['linkedin', 'x'], true)) {
+			return;
+		}
+		$post = get_post($id);
+		if (!$post || $post->post_type !== PKP_CPT::TYPE || $post->post_status !== 'publish') {
+			return;
+		}
+		$notified = self::notified_failures($id);
+		if (!isset($notified[$network])) {
+			return;
+		}
+		if (PKP_CPT::network_status($id, $network) !== 'ok') {
+			return;
+		}
+		unset($notified[$network]);
+		if ($notified) {
+			update_post_meta($id, PKP_CPT::META_FAILURE_NOTIFIED, $notified);
+		} else {
+			delete_post_meta($id, PKP_CPT::META_FAILURE_NOTIFIED);
+		}
+		self::enqueue_success_notification($id, [$network], $notified);
+	}
+
+	/**
+	 * Met en file un e-mail de feedback positif dans le fil du mail d'origine.
+	 */
+	private static function enqueue_success_notification(int $id, array $networks, array $remaining_errors = []): void {
+		$post = get_post($id);
+		if (!$post || $post->post_type !== PKP_CPT::TYPE || $post->post_status !== 'publish') {
+			return;
+		}
+		$message_id = trim((string) get_post_meta($id, PKP_CPT::META_MESSAGE_ID, true));
+		if ($message_id === '') {
+			return;
+		}
+		$successes = [];
+		foreach ($networks as $network) {
+			if (!in_array($network, ['linkedin', 'x'], true)) {
+				continue;
+			}
+			$meta = $network === 'linkedin' ? PKP_CPT::META_LI_URL : PKP_CPT::META_X_URL;
+			$successes[$network] = ['url' => trim((string) get_post_meta($id, $meta, true))];
+		}
+		if (!$successes) {
+			return;
+		}
+		$queue = get_option('pkpunchline_notifications', []);
+		if (!is_array($queue)) {
+			$queue = [];
+		}
+		foreach ($queue as $existing) {
+			if (is_array($existing)
+				&& ($existing['type'] ?? 'failure') === 'success'
+				&& (int) ($existing['punchline_id'] ?? 0) === $id
+				&& isset($existing['successes'])
+				&& is_array($existing['successes'])
+				&& array_keys($existing['successes']) === array_keys($successes)
+				&& $existing['successes'] === $successes) {
+				return;
+			}
+		}
+		$queue[] = [
+			'id' => 'pkp_ok_' . $id . '_' . time() . '_' . wp_generate_password(4, false, false),
+			'type' => 'success',
+			'punchline_id' => $id,
+			'message_id' => $message_id,
+			'from' => trim((string) get_post_meta($id, PKP_CPT::META_EMAIL_FROM, true)),
+			'subject' => (string) get_post_meta($id, PKP_CPT::META_EMAIL_SUBJECT, true),
+			'date' => get_post_time('Y-m-d', false, $id),
+			'time' => get_post_time('H:i', false, $id),
+			'successes' => $successes,
+			'errors' => $remaining_errors,
+			'edit_url' => admin_url('admin.php?page=pk-punchline-edit&id=' . $id),
+			'calendar_url' => admin_url('admin.php?page=pk-punchline'),
+			'created_at' => time(),
+		];
+		if (count($queue) > 50) {
+			$queue = array_slice($queue, -50);
+		}
+		update_option('pkpunchline_notifications', array_values($queue), false);
+		PKP_Store::log('Notification de succès mise en file pour #' . $id . ' (' . implode(', ', array_keys($successes)) . ').');
 	}
 
 	/**
@@ -975,6 +1070,9 @@ final class PKP_Scheduler {
 		if ($status === 'error') {
 			$error = trim(PKP_CPT::share_error($id, $network));
 			$notified[$network] = $error !== '' ? $error : 'Échec de publication.';
+		} elseif (in_array($status, ['pending', 'sending'], true)) {
+			// Le runner navigateur confirmera plus tard : conserver l'échec notifié
+			// pour envoyer un feedback positif à la résolution.
 		} else {
 			unset($notified[$network]);
 		}

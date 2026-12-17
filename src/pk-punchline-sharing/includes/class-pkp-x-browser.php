@@ -193,7 +193,11 @@ final class PKP_X_Browser {
 		update_post_meta($id, PKP_CPT::META_X_THREAD_COUNT, count($post_ids));
 		delete_post_meta($id, PKP_CPT::META_X_BROWSER_CLAIMED_AT);
 		delete_post_meta($id, PKP_CPT::META_RETRY_AFTER);
-		self::clear_notified_failure($id, 'x');
+		if (class_exists('PKP_Scheduler')) {
+			PKP_Scheduler::notify_network_resolved($id, 'x');
+		} else {
+			self::clear_notified_failure($id, 'x');
+		}
 		$li_status = PKP_CPT::network_status($id, 'linkedin');
 		$li_ok = (int) PKP_Store::effective('linkedin_enabled') !== 1
 			|| in_array($li_status, ['ok', 'skipped', 'disabled'], true);

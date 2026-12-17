@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.47] - 2026-12-17
+
+### Added
+- E-mail de feedback positif pour les punchlines (`PK Punchline Sharing 2026.12.35` + mailbot) : quand un réseau LinkedIn/X précédemment signalé en échec est finalement publié (rattrapage cron/API ou runner navigateur X), un e-mail « Publication rétablie » est envoyé dans le fil du mail d’origine avec le lien du post et les éventuels réseaux toujours en échec.
+
 ## [2026.12.46] - 2026-12-17
 
 ### Fixed
