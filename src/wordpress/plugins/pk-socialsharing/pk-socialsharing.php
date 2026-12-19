@@ -5,7 +5,7 @@ if (function_exists('opcache_invalidate')) {
 /**
  * Plugin Name: WP PK SocialSharing
  * Description: Publie automatiquement vos articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
- * Version: 2026.12.17
+ * Version: 2026.12.18
  * Author: cmondary
  * Author URI: https://github.com/mondary
  * License: GPLv2 or later

@@ -19,7 +19,7 @@ final class PKLIAP_Dev_Sync {
 	}
 
 	private static function version(): string {
-		$data = get_file_data(self::base_dir() . '/pk-linkedin-autopublish.php', ['Version' => 'Version'], 'plugin');
+		$data = get_file_data(self::base_dir() . '/pk-socialsharing.php', ['Version' => 'Version'], 'plugin');
 		$ver = is_array($data) ? (string) ($data['Version'] ?? '') : '';
 		return $ver !== '' ? $ver : '0.00';
 	}

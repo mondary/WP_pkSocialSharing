@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.53] - 2026-12-19
+
+### Changed
+- Architecture `src/` clarifiée : `src/wordpress/plugins/pk-socialsharing`, `src/wordpress/plugins/pk-punchline-sharing`, `src/wordpress/mu-plugins/pk-token-alerts.php`, `src/tools/`. Le plugin social est renommé localement et déployé dans `wp-content/plugins/pk-socialsharing/` (fichier principal `pk-socialsharing.php`, version 2026.12.18).
+- Ajout de `DEPLOYMENTS.md` avec la correspondance source → cible → méthode pour WordPress, les runners, le bot mail et le traducteur.
+
 ## [2026.12.52] - 2026-12-19
 
 ### Changed

@@ -2,15 +2,15 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-PLUGIN_DIR="$ROOT/src/plugins/wp-pk-socialsharing"
-MU_PLUGIN="$ROOT/src/mu-plugins/pk-token-alerts.php"
+PLUGIN_DIR="$ROOT/src/wordpress/plugins/pk-socialsharing"
+MU_PLUGIN="$ROOT/src/wordpress/mu-plugins/pk-token-alerts.php"
 
-php -l "$PLUGIN_DIR/pk-linkedin-autopublish.php" >/dev/null
+php -l "$PLUGIN_DIR/pk-socialsharing.php" >/dev/null
 php -l "$MU_PLUGIN" >/dev/null
 
-grep -q 'Plugin Name: WP PK SocialSharing' "$PLUGIN_DIR/pk-linkedin-autopublish.php"
-grep -q "const ADMIN_PAGE_SLUG = 'pk-socialsharing';" "$PLUGIN_DIR/pk-linkedin-autopublish.php"
-grep -q "const ADMIN_PAGE_TITLE = 'WP PK SocialSharing';" "$PLUGIN_DIR/pk-linkedin-autopublish.php"
+grep -q 'Plugin Name: WP PK SocialSharing' "$PLUGIN_DIR/pk-socialsharing.php"
+grep -q "const ADMIN_PAGE_SLUG = 'pk-socialsharing';" "$PLUGIN_DIR/pk-socialsharing.php"
+grep -q "const ADMIN_PAGE_TITLE = 'WP PK SocialSharing';" "$PLUGIN_DIR/pk-socialsharing.php"
 
 for asset in assets/admin.css assets/admin.js assets/admin-bar.css; do
 	if [ ! -r "$PLUGIN_DIR/$asset" ]; then
@@ -28,7 +28,7 @@ from ftplib import FTP, FTP_TLS
 
 plugin_dir, mu_plugin = sys.argv[1], sys.argv[2]
 required = [
-    'pk-linkedin-autopublish.php',
+    'pk-socialsharing.php',
     'readme.txt',
     'uninstall.php',
     'assets/admin.css',
@@ -58,7 +58,7 @@ def sha(data):
 
 
 errors = []
-remote_plugin = '/www/wp-content/plugins/pk-linkedin-autopublish'
+remote_plugin = '/www/wp-content/plugins/pk-socialsharing'
 for rel in required:
     local_path = os.path.join(plugin_dir, rel)
     if not os.path.isfile(local_path):
@@ -84,6 +84,9 @@ except Exception as exc:
     errors.append(f'absent ou illisible: {remote_mu} ({exc})')
 
 forbidden = [
+    '/www/wp-content/plugins/pk-linkedin-autopublish/pk-linkedin-autopublish.php',
+    '/www/wp-content/plugins/pk-linkedin-autopublish/pk-socialsharing.php',
+    remote_plugin + '/pk-linkedin-autopublish.php',
     remote_plugin + '/pk-linkedin-autopublish.php.bak-1.1.9',
     remote_plugin + '/pk-linkedin-autopublish.php.bak-20261008',
     remote_plugin + '/readme.txt.bak-20261008',

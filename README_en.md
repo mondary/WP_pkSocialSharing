@@ -4,7 +4,7 @@
 
 [🇬🇧 EN](README_en.md) · [🇫🇷 FR](README.md)
 
-Version **2026.12.52** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.53** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
 
 ✨ WordPress plugin to automatically or manually share posts to LinkedIn, X, Facebook, Instagram, Threads, and Medium.
 
@@ -75,13 +75,13 @@ REST sync route used by the local workflow when the plugin is already installed:
 ## 💡 PK Punchline Sharing
 
 This repository contains a second standalone WordPress plugin: **PK Punchline
-Sharing** (`src/plugins/wp-pk-punchline-sharing/`). It schedules one daily punchline received
+Sharing** (`src/wordpress/plugins/pk-punchline-sharing/`). It schedules one daily punchline received
 by email (`punchline@pouark.com`) and publishes it to LinkedIn (FR) and X (EN,
 automatic thread), with an image, admin calendar (drag and drop, duplicate,
 dry-run), daily backups and the public `/reflexions/` section.
 
 - Plugin documentation (features, `pkpunchline/v1` REST API, settings, calendar,
-  Réflexions, reversibility): [`src/plugins/wp-pk-punchline-sharing/readme.txt`](src/plugins/wp-pk-punchline-sharing/readme.txt).
+  Réflexions, reversibility): [`src/wordpress/plugins/pk-punchline-sharing/readme.txt`](src/wordpress/plugins/pk-punchline-sharing/readme.txt).
 - PKCLI mail bot (setup, email formats, updates, retries, troubleshooting):
   [`src/tools/punchline-bot/README.md`](src/tools/punchline-bot/README.md).
 - Full agent procedure (operations, 422 “Aucun créneau libre” incident, requeueing
@@ -108,15 +108,16 @@ There is no required JavaScript or CSS build step.
 
 ```text
 src/
-├── mu-plugins/                    # mu-plugin auto-loaded by WordPress
-│   └── pk-token-alerts.php
-├── plugins/                       # standalone WordPress plugins
-│   ├── wp-pk-socialsharing/       # WP PK SocialSharing (former pk-linkedin-autopublish)
-│   └── wp-pk-punchline-sharing/   # PK Punchline Sharing
+├── wordpress/                     # everything deployed to wp-content/
+│   ├── plugins/                   # plugins activated in Plugins
+│   │   ├── pk-socialsharing/      # WP PK SocialSharing
+│   │   └── pk-punchline-sharing/  # PK Punchline Sharing
+│   └── mu-plugins/                # auto-loaded by WordPress
+│       └── pk-token-alerts.php
 └── tools/                         # macOS/Linux runners, mail bot, translator
 ```
 
-The PK Social Auto Publisher plugin source lives in `src/plugins/wp-pk-socialsharing/`. It is deployed to `wp-content/plugins/pk-linkedin-autopublish/` (historical folder name kept for compatibility) and shown in WordPress as `WP PK SocialSharing` (slug `pk-socialsharing`). The public WordPress.org name remains `PK Social Auto Publisher`. The second plugin, PK Punchline Sharing, lives in `src/plugins/wp-pk-punchline-sharing/`.
+The PK Social Auto Publisher plugin source lives in `src/wordpress/plugins/pk-socialsharing/` and is deployed to `wp-content/plugins/pk-socialsharing/`. It is shown in WordPress as `WP PK SocialSharing` (slug `pk-socialsharing`); the public WordPress.org name remains `PK Social Auto Publisher`. The second plugin, PK Punchline Sharing, lives in `src/wordpress/plugins/pk-punchline-sharing/`. See [`DEPLOYMENTS.md`](DEPLOYMENTS.md) for the source → target map.
 
 The `release/` folder contains only the latest publishable archive (`pk-punchline-sharing-v<VERSION>.zip`); intermediate archives should not accumulate there. Temporary builds go to `build/releases/`, which is ignored by Git.
 
@@ -124,7 +125,7 @@ To generate a first-submission WordPress.org zip:
 
 ```bash
 bash <(awk '/^```bash run$/{f=1;next}/^```$/{if(f){exit}}f' .agent/-pkwpsyncstore/SKILL.md) \
-  --local-dir /Users/clm/Documents/GitHub/PROJECTS/WP/WP_PKSocialSharing/src/plugins/wp-pk-socialsharing \
+  --local-dir /Users/clm/Documents/GitHub/PROJECTS/WP/WP_PKSocialSharing/src/wordpress/plugins/pk-socialsharing \
   --zip --zip-slug pk-social-auto-publisher
 ```
 
@@ -140,7 +141,7 @@ WordPress.org status:
 
 Manual installation:
 
-1. Copy `src/plugins/wp-pk-socialsharing/` to `wp-content/plugins/pk-linkedin-autopublish/`.
+1. Copy `src/wordpress/plugins/pk-socialsharing/` to `wp-content/plugins/pk-socialsharing/`.
 2. Activate `WP PK SocialSharing` from `Plugins`.
 3. Open `WP Admin > WP PK SocialSharing`.
 4. Configure the networks you want to use.
@@ -195,4 +196,4 @@ Full history: [CHANGELOG.md](CHANGELOG.md).
 
 - FR README: [README.md](README.md)
 - X/Medium browser runner (ego-browser): [src/tools/runner/README.md](src/tools/runner/README.md)
-- Plugin source: [src/plugins/wp-pk-socialsharing](src/plugins/wp-pk-socialsharing)
+- Plugin source: [src/wordpress/plugins/pk-socialsharing](src/wordpress/plugins/pk-socialsharing)

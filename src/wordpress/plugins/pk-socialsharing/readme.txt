@@ -4,7 +4,7 @@ Tags: linkedin, x, facebook, instagram, social-media
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2026.12.17
+Stable tag: 2026.12.18
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -107,7 +107,7 @@ OAuth tokens and plugin settings are stored in the WordPress database (`wp_optio
 
 == Installation ==
 
-1. Upload the `pk-linkedin-autopublish` folder to `/wp-content/plugins/`.
+1. Upload the `pk-socialsharing` folder to `/wp-content/plugins/`.
 2. Activate the plugin through the "Plugins" screen in WordPress.
 3. Open "WP PK SocialSharing" in the WordPress admin menu.
 4. Configure the networks you want to use and connect your accounts.
@@ -136,6 +136,9 @@ No. The plugin does not load analytics or tracking scripts. It contacts a social
 No. The X and Medium browser runners are optional. The plugin can publish through the official APIs without them.
 
 == Changelog ==
+
+= 2026.12.18 =
+* Renamed the plugin folder and main file to `pk-socialsharing` (`pk-socialsharing/pk-socialsharing.php`) to match the WordPress plugin slug.
 
 = 2026.12.17 =
 * Hardened the admin UI against partial deployments: CSS/JS handles are cache-busted with their file mtime, missing assets are reported in admin and a critical inline CSS fallback keeps network icons readable.
