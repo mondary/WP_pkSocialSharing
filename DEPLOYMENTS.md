@@ -6,8 +6,8 @@ Ce dépôt regroupe deux types de code : ce qui va dans WordPress (`src/wordpres
 
 | Source dans le dépôt | Nature | Cible serveur | Remarque |
 |---|---|---|---|
-| `src/wordpress/plugins/pk-socialsharing/` | Plugin WordPress | `/wp-content/plugins/pk-socialsharing/` | Menu `WP PK SocialSharing`, slug `pk-socialsharing` |
-| `src/wordpress/plugins/pk-punchline-sharing/` | Plugin WordPress | `/wp-content/plugins/pk-punchline-sharing/` | Menu `WP PK Punchline`, slug `pk-punchline` |
+| `src/wordpress/pk-socialsharing/` | Plugin WordPress | `/wp-content/plugins/pk-socialsharing/` | Menu `WP PK SocialSharing`, slug `pk-socialsharing` |
+| `src/wordpress/pk-punchline-sharing/` | Plugin WordPress | `/wp-content/plugins/pk-punchline-sharing/` | Menu `WP PK Punchline`, slug `pk-punchline` |
 | `src/wordpress/mu-plugins/pk-token-alerts.php` | Mu-plugin WordPress | `/wp-content/mu-plugins/pk-token-alerts.php` | Chargé automatiquement, sans activation dans Extensions |
 
 Un **plugin** se déploie dans `wp-content/plugins/`, s’active et se désactive depuis `Extensions`, et peut avoir un menu et des réglages.

@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.54] - 2026-12-19
+
+### Changed
+- Les plugins WordPress sont rangés directement sous `src/wordpress/`, à côté de `mu-plugins/` : `src/wordpress/pk-socialsharing/` et `src/wordpress/pk-punchline-sharing/`. Le sous-dossier `plugins/` est supprimé.
+
 ## [2026.12.53] - 2026-12-19
 
 ### Changed
