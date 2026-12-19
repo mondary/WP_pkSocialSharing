@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.49] - 2026-12-19
+
+### Fixed
+- WP PK SocialSharing 2026.12.16 : restauration du menu et de la page `WP PK SocialSharing` (slug `pk-socialsharing`) à la place de « Mondary Social Publisher », avec redirection de l’ancienne URL et déploiement des assets admin manquants (icônes réseaux redevenues lisibles).
+
 ## [2026.12.48] - 2026-12-19
 
 ### Fixed

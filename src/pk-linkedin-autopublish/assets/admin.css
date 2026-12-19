@@ -44,7 +44,7 @@
 				.pks-pill--bad{background:rgba(239,68,68,.14)}
 				.pks-checksplit{display:grid;grid-template-columns:1fr;gap:10px}
 				.pks-publication-split{display:grid;grid-template-columns:1fr;gap:10px}
-				.pks-network-tabs{display:flex;gap:8px;align-items:center;margin:0 0 14px}
+				.pks-network-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 14px}
 				.pks-network-tab{
 					display:inline-flex;align-items:center;gap:6px;
 					padding:8px 12px;border-radius:999px;text-decoration:none;
@@ -86,7 +86,9 @@
 				.pks-dashboard-share-icon code{display:none}
 				.pks-recap-network{display:flex;align-items:center;gap:8px}
 				.pks-recap-icon{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:#f6f7f7;color:var(--pkliap-share-color);border:1px solid color-mix(in srgb,var(--pkliap-share-color) 35%,#dcdcde)}
-				.pks-recap-icon svg{width:14px;height:14px;fill:currentColor;display:block}
+				.pks-recap-icon svg{width:14px;height:14px;max-width:none;flex:0 0 14px;fill:currentColor;display:block}
+				.pks-dashboard-share-icon svg{width:16px;height:16px;max-width:none;flex:0 0 16px}
+				.pks-modern svg{max-width:100%}
 				.pks-publication-table tbody{display:block}
 				.pks-publication-table tr{display:block;border-radius:10px}
 				@media (min-width: 1200px){

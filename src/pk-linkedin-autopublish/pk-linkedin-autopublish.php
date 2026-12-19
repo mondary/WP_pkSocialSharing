@@ -3,9 +3,9 @@ if (function_exists('opcache_invalidate')) {
 	opcache_invalidate(__FILE__, true);
 }
 /**
- * Plugin Name: Mondary Social Publisher
- * Description: Automatically publishes your WordPress posts to LinkedIn, X, Facebook, Instagram, Threads and Medium.
- * Version: 2026.12.15
+ * Plugin Name: WP PK SocialSharing
+ * Description: Publie automatiquement vos articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
+ * Version: 2026.12.16
  * Author: cmondary
  * Author URI: https://github.com/mondary
  * License: GPLv2 or later
@@ -55,6 +55,7 @@ final class PKLIAP_Plugin {
 
 	public static function init(): void {
 		add_action('admin_menu', [__CLASS__, 'admin_menu']);
+		add_action('init', [__CLASS__, 'maybe_redirect_legacy_page']);
 		add_action('admin_init', [__CLASS__, 'register_settings']);
 		add_action('admin_init', [__CLASS__, 'register_admin_columns']);
 		add_action('admin_notices', [__CLASS__, 'admin_notices']);
@@ -110,7 +111,7 @@ final class PKLIAP_Plugin {
 		if (!isset($schedules['pkliap_five_minutes'])) {
 			$schedules['pkliap_five_minutes'] = [
 				'interval' => 5 * MINUTE_IN_SECONDS,
-				'display' => 'Every 5 minutes (Mondary Social Publisher)',
+				'display' => 'Every 5 minutes (WP PK SocialSharing)',
 			];
 		}
 		return $schedules;
@@ -186,7 +187,7 @@ final class PKLIAP_Plugin {
 
 	public static function enqueue_admin_assets(string $hook): void {
 		$page = isset($_GET['page']) ? sanitize_key((string) wp_unslash($_GET['page'])) : '';
-		if ($page !== 'mondary-social-publisher') {
+		if ($page !== 'pk-socialsharing') {
 			return;
 		}
 
@@ -1329,20 +1330,38 @@ final class PKLIAP_Plugin {
 
 	public static function admin_menu(): void {
 		add_menu_page(
-			'Mondary Social Publisher',
-			'Mondary Social Publisher',
+			'WP PK SocialSharing',
+			'WP PK SocialSharing',
 			'manage_options',
-			'mondary-social-publisher',
-			[__CLASS__, 'render_settings_page']
+			'pk-socialsharing',
+			[__CLASS__, 'render_settings_page'],
+			'dashicons-share',
+			25
 		);
 		add_submenu_page(
-			'mondary-social-publisher',
-			'Mondary Social Publisher',
+			'pk-socialsharing',
+			'WP PK SocialSharing',
 			'Réglages',
 			'manage_options',
-			'mondary-social-publisher',
+			'pk-socialsharing',
 			[__CLASS__, 'render_settings_page']
 		);
+	}
+
+	public static function maybe_redirect_legacy_page(): void {
+		if (!is_admin() || wp_doing_ajax()) {
+			return;
+		}
+		$page = isset($_GET['page']) ? sanitize_key((string) wp_unslash($_GET['page'])) : '';
+		if ($page !== 'mondary-social-publisher') {
+			return;
+		}
+		$args = ['page' => 'pk-socialsharing'];
+		if (!empty($_GET['network'])) {
+			$args['network'] = sanitize_key((string) wp_unslash($_GET['network']));
+		}
+		wp_safe_redirect(add_query_arg($args, admin_url('admin.php')));
+		exit;
 	}
 
 	public static function register_settings(): void {
@@ -1632,7 +1651,7 @@ final class PKLIAP_Plugin {
 		self::maybe_recheck_network_errors($active_network, $opt);
 		$opt = self::get_options();
 		$pending_alerts = self::collect_pending_alerts($opt);
-		$settings_base_url = menu_page_url('mondary-social-publisher', false);
+		$settings_base_url = menu_page_url('pk-socialsharing', false);
 		$link_tab_dashboard = remove_query_arg('network', $settings_base_url);
 		$link_tab_linkedin = add_query_arg('network', 'linkedin', $settings_base_url);
 		$link_tab_x = add_query_arg('network', 'x', $settings_base_url);
@@ -1735,8 +1754,8 @@ final class PKLIAP_Plugin {
 
 		?>
 		<div class="wrap">
-			<h1>Mondary Social Publisher <span style="font-size:12px;opacity:.7;font-weight:600;">v<?php echo esc_html(self::get_plugin_version()); ?></span></h1>
-			<p>Publication automatique sur LinkedIn lors de la mise en ligne d’un article (image mise en avant + extrait + lien).</p>
+			<h1>WP PK SocialSharing <span style="font-size:12px;opacity:.7;font-weight:600;">v<?php echo esc_html(self::get_plugin_version()); ?></span></h1>
+			<p>Publication automatique de vos articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.</p>
 
 
 			<?php
@@ -3249,7 +3268,7 @@ final class PKLIAP_Plugin {
 					</div>
 				</div>
 				<?php endif; ?>
-				<p class="description" style="margin:12px 0 0;">Soutenir Mondary Social Publisher : <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener">Ko-fi</a></p>
+				<p class="description" style="margin:12px 0 0;">Soutenir WP PK SocialSharing : <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener">Ko-fi</a></p>
 			</div>
 		</div>
 		<?php
@@ -4927,7 +4946,7 @@ final class PKLIAP_Plugin {
 			return;
 		}
 		$screen = function_exists('get_current_screen') ? get_current_screen() : null;
-		if ($screen && strpos((string)$screen->id, 'mondary-social-publisher') !== false) {
+		if ($screen && strpos((string)$screen->id, 'pk-socialsharing') !== false) {
 			return;
 		}
 
@@ -4936,7 +4955,7 @@ final class PKLIAP_Plugin {
 			return;
 		}
 
-		echo '<div class="notice notice-warning"><p><strong>Mondary Social Publisher :</strong> ' . esc_html(implode(' ', $alerts)) . '</p></div>';
+		echo '<div class="notice notice-warning"><p><strong>WP PK SocialSharing :</strong> ' . esc_html(implode(' ', $alerts)) . '</p></div>';
 	}
 
 	public static function admin_bar_menu(WP_Admin_Bar $admin_bar): void {
@@ -4947,7 +4966,7 @@ final class PKLIAP_Plugin {
 		$alerts = self::collect_pending_alerts(self::get_options());
 		$count = $alerts ? count($alerts) : 0;
 
-		// Node toujours visible : raccourci vers la page Mondary Social Publisher.
+		// Node toujours visible : raccourci vers la page WP PK SocialSharing.
 		$label = '<span class="ab-icon dashicons dashicons-share"></span>';
 		if ($count > 0) {
 			$label .= '<span class="pkliap-badge" aria-hidden="true">' . esc_html((string)$count) . '</span>';
@@ -4958,9 +4977,9 @@ final class PKLIAP_Plugin {
 			'href' => self::settings_url(),
 			'meta' => [
 				'title' => $count > 0
-					? $count . ' alerte' . ($count > 1 ? 's' : '') . ' Mondary Social Publisher : ' . implode(' | ', $alerts)
-					: 'Mondary Social Publisher — réglages',
-				'aria-label' => $count > 0 ? ('Mondary Social Publisher : ' . $count . ' alerte' . ($count > 1 ? 's' : '')) : 'Mondary Social Publisher',
+					? $count . ' alerte' . ($count > 1 ? 's' : '') . ' WP PK SocialSharing : ' . implode(' | ', $alerts)
+					: 'WP PK SocialSharing — réglages',
+				'aria-label' => $count > 0 ? ('WP PK SocialSharing : ' . $count . ' alerte' . ($count > 1 ? 's' : '')) : 'WP PK SocialSharing',
 			],
 		]);
 
@@ -5014,7 +5033,7 @@ final class PKLIAP_Plugin {
 		if ($guidance) {
 			$body .= "\n" . $guidance . "\n";
 		}
-		$body .= "\nReglages : " . admin_url('admin.php?page=mondary-social-publisher') . "\n";
+		$body .= "\nReglages : " . admin_url('admin.php?page=pk-socialsharing') . "\n";
 
 		if (wp_mail($to, $subject, $body)) {
 			$recent[] = $hash;
@@ -5839,7 +5858,7 @@ final class PKLIAP_Plugin {
 	}
 
 	private static function settings_url(array $args = []): string {
-		$url = admin_url('admin.php?page=mondary-social-publisher');
+		$url = admin_url('admin.php?page=pk-socialsharing');
 		if ($args) {
 			$url = add_query_arg($args, $url);
 		}

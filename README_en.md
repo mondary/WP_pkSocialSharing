@@ -4,7 +4,7 @@
 
 [🇬🇧 EN](README_en.md) · [🇫🇷 FR](README.md)
 
-Version **2026.12.48** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.49** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
 
 ✨ WordPress plugin to automatically or manually share posts to LinkedIn, X, Facebook, Instagram, Threads, and Medium.
 
@@ -30,7 +30,7 @@ This repository also contains the **PK Punchline Sharing** plugin (a daily punch
 ## 🧠 Usage
 
 1. Install and activate the WordPress plugin.
-2. Go to `WP Admin > PK Social Auto Publisher`.
+2. Go to `WP Admin > WP PK SocialSharing`.
 3. Configure the networks you need in their tabs.
 4. Publish or schedule a WordPress post.
 5. Check the status from the dashboard or from the “Shares” column in the posts list.
@@ -110,7 +110,7 @@ The PK Social Auto Publisher plugin source lives in:
 src/pk-linkedin-autopublish/
 ```
 
-The folder name remains `pk-linkedin-autopublish` for compatibility with existing installs, but the plugin shown in WordPress is now named `PK Social Auto Publisher`. The second plugin, PK Punchline Sharing, lives in `src/pk-punchline-sharing/` with versioned archives under `release/pk-punchline-sharing-v<VERSION>.zip`.
+The folder name remains `pk-linkedin-autopublish` for compatibility with existing installs, but the menu and admin page shown in WordPress are named `WP PK SocialSharing` (slug `pk-socialsharing`). The public WordPress.org name remains `PK Social Auto Publisher`. The second plugin, PK Punchline Sharing, lives in `src/pk-punchline-sharing/` with versioned archives under `release/pk-punchline-sharing-v<VERSION>.zip`.
 
 Zip archives should not be stored in `extension/`. The only output location for generated packages is `build/releases/`, which is ignored by Git.
 
@@ -135,8 +135,8 @@ WordPress.org status:
 Manual installation:
 
 1. Copy `src/pk-linkedin-autopublish/` to `wp-content/plugins/pk-linkedin-autopublish/`.
-2. Activate `PK Social Auto Publisher` from `Plugins`.
-3. Open `WP Admin > PK Social Auto Publisher`.
+2. Activate `WP PK SocialSharing` from `Plugins`.
+3. Open `WP Admin > WP PK SocialSharing`.
 4. Configure the networks you want to use.
 
 Live update:

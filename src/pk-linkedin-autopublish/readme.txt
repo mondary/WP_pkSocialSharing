@@ -1,10 +1,10 @@
-=== Mondary Social Publisher ===
+=== WP PK SocialSharing ===
 Contributors: cmondary
 Tags: linkedin, x, facebook, instagram, social-media
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2026.12.15
+Stable tag: 2026.12.16
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ Automatically publishes your WordPress posts to LinkedIn, X, Facebook, Instagram
 
 == Description ==
 
-Mondary Social Publisher connects your WordPress site to the social networks you use. When a post is published, the plugin can share it automatically, or you can share it manually from the WordPress admin.
+WP PK SocialSharing connects your WordPress site to the social networks you use. When a post is published, the plugin can share it automatically, or you can share it manually from the WordPress admin.
 
 Supported networks:
 
@@ -109,13 +109,13 @@ OAuth tokens and plugin settings are stored in the WordPress database (`wp_optio
 
 1. Upload the `mondary-social-publisher` folder to `/wp-content/plugins/`.
 2. Activate the plugin through the "Plugins" screen in WordPress.
-3. Open "Mondary Social Publisher" in the WordPress admin menu.
+3. Open "WP PK SocialSharing" in the WordPress admin menu.
 4. Configure the networks you want to use and connect your accounts.
 5. Publish or schedule a post. If the network is enabled, the plugin shares it automatically.
 
 == Support ==
 
-If Mondary Social Publisher is useful to you, support the project on <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener noreferrer">Ko-fi</a>.
+If WP PK SocialSharing is useful to you, support the project on <a href="https://ko-fi.com/pouark" target="_blank" rel="noopener noreferrer">Ko-fi</a>.
 
 == Frequently asked questions ==
 
@@ -136,6 +136,11 @@ No. The plugin does not load analytics or tracking scripts. It contacts a social
 No. The X and Medium browser runners are optional. The plugin can publish through the official APIs without them.
 
 == Changelog ==
+
+= 2026.12.16 =
+* Restored the plugin menu and page name to "WP PK SocialSharing" with the legacy `pk-socialsharing` slug.
+* Restored the missing admin CSS and JS assets in the deployed plugin, fixing oversized social-network icons and the unreadable settings page.
+* Added a redirect from the former `mondary-social-publisher` page URL to `pk-socialsharing`.
 
 = 2026.12.15 =
 * LinkedIn: convert WebP images (including animated WebP) to JPEG before upload, as already done for GIFs, preventing LinkedIn image processing failures (#50570).

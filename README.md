@@ -4,7 +4,7 @@
 
 [🇫🇷 FR](README.md) · [🇬🇧 EN](README_en.md)
 
-Version **2026.12.48** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.49** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
 
 ✨ Plugin WordPress pour publier automatiquement ou manuellement les articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
 
@@ -30,7 +30,7 @@ Le dépôt contient aussi le plugin **PK Punchline Sharing** (punchline quotidie
 ## 🧠 Utilisation
 
 1. Installer et activer le plugin WordPress.
-2. Aller dans `WP Admin > PK Social Auto Publisher`.
+2. Aller dans `WP Admin > WP PK SocialSharing`.
 3. Configurer les réseaux nécessaires dans leurs onglets.
 4. Publier ou programmer un article WordPress.
 5. Vérifier le statut dans le dashboard ou dans la colonne “Partages” de la liste des articles.
@@ -110,7 +110,7 @@ Le code du plugin PK Social Auto Publisher est dans :
 src/pk-linkedin-autopublish/
 ```
 
-Le nom du dossier reste `pk-linkedin-autopublish` pour compatibilité avec les installations existantes, mais le plugin affiché dans WordPress s’appelle désormais `PK Social Auto Publisher`. Le second plugin, PK Punchline Sharing, vit dans `src/pk-punchline-sharing/` et ses archives versionnées dans `release/pk-punchline-sharing-v<VERSION>.zip`.
+Le nom du dossier reste `pk-linkedin-autopublish` pour compatibilité avec les installations existantes, mais le menu et la page affichés dans WordPress s’appellent `WP PK SocialSharing` (slug `pk-socialsharing`). Le nom public prévu pour WordPress.org reste `PK Social Auto Publisher`. Le second plugin, PK Punchline Sharing, vit dans `src/pk-punchline-sharing/` et ses archives versionnées dans `release/pk-punchline-sharing-v<VERSION>.zip`.
 
 Les archives zip ne doivent pas être stockées dans `extension/`. Le seul emplacement de sortie pour les packages générés est `build/releases/`, ignoré par Git.
 
@@ -137,8 +137,8 @@ Statut WordPress.org :
 Installation manuelle :
 
 1. Copier `src/pk-linkedin-autopublish/` dans `wp-content/plugins/pk-linkedin-autopublish/`.
-2. Activer `PK Social Auto Publisher` depuis `Extensions`.
-3. Ouvrir `WP Admin > PK Social Auto Publisher`.
+2. Activer `WP PK SocialSharing` depuis `Extensions`.
+3. Ouvrir `WP Admin > WP PK SocialSharing`.
 4. Configurer les réseaux souhaités.
 
 Mise à jour live :
