@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.48] - 2026-12-19
+
+### Fixed
+- Mondary Social Publisher 2026.12.15 (`upload_featured_image`) : les images WebP, y compris animées, sont converties en JPEG avant upload comme les GIF, évitant l’échec « LinkedIn a reçu l’image mais son traitement a échoué » (#50570).
+- Runner Medium (`pk-medium-runner.js`) : détection de la limite Medium « maximum number of stories » sans retirer les posts de la file (release + pause), et file remise en état pour #50737 et le backlog Medium.
+
 ## [2026.12.47] - 2026-12-17
 
 ### Added

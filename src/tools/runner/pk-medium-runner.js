@@ -254,11 +254,16 @@ try {
 			if (!publishClicked) {
 				// brouillon laissé sur Medium
 			} else {
+				// Medium affiche un message de limite 5 stories/24 h et ne publie rien.
+				const limitHit = await js(String.raw\`(() => /maximum number of stories/i.test(document.body ? document.body.innerText : ''))()\`)
+				if (limitHit) throw new Error('LIMIT: maximum number of stories allowed in the past 24 hours')
 				// La page /submission peut mettre plusieurs secondes à rendre
 				// son bouton final ; attendre sa présence au lieu d'un délai fixe.
 				let confirmed = false
 				const confirmDeadline = Date.now() + 25000
 				while (Date.now() < confirmDeadline && !confirmed) {
+					const limitNow = await js(String.raw\`(() => /maximum number of stories/i.test(document.body ? document.body.innerText : ''))()\`).catch(() => false)
+					if (limitNow) throw new Error('LIMIT: maximum number of stories allowed in the past 24 hours')
 					confirmed = await js(String.raw\`(() => {
 						// UI 08/2026: apres Publish, page /submission avec Submit (42px), Publish (69px), Schedule.
 						const matches = [...document.querySelectorAll('button, [role="button"]')].filter((el) => {
@@ -293,7 +298,8 @@ try {
 	}
 } catch (e) {
 	try { await task.finish({ keep: [] }) } catch (_) {}
-	cliLog('RESULT ' + JSON.stringify({ ok: false, error: String(e && e.message || e) }))
+	const message = String(e && e.message || e)
+	cliLog('RESULT ' + JSON.stringify({ ok: false, error: message, limit: /^LIMIT:/.test(message) }))
 }
 `;
 }
@@ -318,6 +324,11 @@ async function processNext(config, next) {
 		autopublish: config.autopublish === undefined ? true : !!config.autopublish,
 	}), 240000);
 
+	if (!result.ok && result.limit) {
+		log(`POST #${postId} LIMITE Medium (5 stories/24h) — non retiré de la queue.`);
+		await wpCall(config, 'POST', 'medium-browser/release', { post_id: postId }).catch(() => {});
+		return 'limit';
+	}
 	if (!result.ok) {
 		log(`POST #${postId} ECHEC: ${result.error} — claim conservé 15 min.`);
 		await registerFail(config, postId, result.error);
@@ -423,6 +434,11 @@ async function daemon() {
 				continue;
 			}
 			const processed = await processNext(config, response.data);
+			if (processed === 'limit') {
+				lastLimitCheck = 0;
+				await sleep(30 * 60 * 1000);
+				continue;
+			}
 			if (processed) {
 				publishedTimes = prunePublishedTimes([...publishedTimes, Date.now()]);
 				savePublishedTimes(publishedTimes);

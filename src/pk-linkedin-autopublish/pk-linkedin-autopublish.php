@@ -5,7 +5,7 @@ if (function_exists('opcache_invalidate')) {
 /**
  * Plugin Name: Mondary Social Publisher
  * Description: Automatically publishes your WordPress posts to LinkedIn, X, Facebook, Instagram, Threads and Medium.
- * Version: 2026.12.14
+ * Version: 2026.12.15
  * Author: cmondary
  * Author URI: https://github.com/mondary
  * License: GPLv2 or later
@@ -6388,6 +6388,72 @@ final class PKLIAP_Plugin {
 		]);
 	}
 
+	/**
+	 * Extrait la première frame d'un WebP animé (conteneur RIFF/ANMF) et
+	 * l'écrit en JPEG. Utilise GD en secours quand WP_Image_Editor échoue.
+	 */
+	private static function write_webp_first_frame_jpeg(string $file, string $out_file): bool {
+		if (!function_exists('imagecreatefromstring') || !function_exists('imagejpeg')) {
+			return false;
+		}
+		$data = @file_get_contents($file);
+		if (!is_string($data) || strlen($data) < 12) {
+			return false;
+		}
+		$static = '';
+		if (substr($data, 0, 4) === 'RIFF' && substr($data, 8, 4) === 'WEBP') {
+			$off = 12;
+			$len = strlen($data);
+			while ($off + 8 <= $len) {
+				$fourcc = substr($data, $off, 4);
+				$size = (int)(unpack('V', substr($data, $off + 4, 4))[1] ?? 0);
+				$payload = substr($data, $off + 8, $size);
+				$off += 8 + $size + ($size & 1);
+				if ($fourcc !== 'ANMF' || strlen($payload) < 16) {
+					continue;
+				}
+				$sub = '';
+				$soff = 16;
+				$plen = strlen($payload);
+				while ($soff + 8 <= $plen) {
+					$sfour = substr($payload, $soff, 4);
+					$ssize = (int)(unpack('V', substr($payload, $soff + 4, 4))[1] ?? 0);
+					$schunk = substr($payload, $soff, 8 + $ssize);
+					if (in_array($sfour, ['ALPH', 'VP8 ', 'VP8L'], true)) {
+						$sub .= $schunk . (($ssize & 1) ? "\0" : '');
+					}
+					$soff += 8 + $ssize + ($ssize & 1);
+				}
+				if (strpos($sub, 'VP8 ') !== false || strpos($sub, 'VP8L') !== false) {
+					$static = 'RIFF' . pack('V', 4 + strlen($sub)) . 'WEBP' . $sub;
+					break;
+				}
+			}
+		}
+		if ($static === '') {
+			$static = $data;
+		}
+		$src = @imagecreatefromstring($static);
+		if (!$src) {
+			return false;
+		}
+		$w = imagesx($src);
+		$h = imagesy($src);
+		$dst = imagecreatetruecolor($w, $h);
+		if (!$dst) {
+			imagedestroy($src);
+			return false;
+		}
+		$white = imagecolorallocate($dst, 255, 255, 255);
+		imagefilledrectangle($dst, 0, 0, $w, $h, $white);
+		imagealphablending($dst, true);
+		imagecopy($dst, $src, 0, 0, 0, 0, $w, $h);
+		$ok = @imagejpeg($dst, $out_file, 88);
+		imagedestroy($src);
+		imagedestroy($dst);
+		return (bool)$ok && file_exists($out_file) && filesize($out_file) > 0;
+	}
+
 	/** @return string|WP_Error */
 	private static function upload_featured_image(int $attachment_id, array $opt) {
 		$file = get_attached_file($attachment_id);
@@ -6403,15 +6469,33 @@ final class PKLIAP_Plugin {
 		$upload_file = $file;
 		$upload_mime = $mime;
 		$temp_file = '';
-		if ($mime === 'image/gif') {
-			// LinkedIn refuse les GIF : on uploade la première image convertie en JPEG.
+		if (in_array($mime, ['image/gif', 'image/webp'], true)) {
+			// LinkedIn refuse les GIF et les WebP animés : on uploade la première image convertie en JPEG.
 			$editor = wp_get_image_editor($file);
 			if (!is_wp_error($editor)) {
-				$temp_file = wp_tempnam('pk-gif-frame') . '.jpg';
-				$saved = $editor->save($temp_file, 'image/jpeg');
+				$candidate = wp_tempnam('pk-gif-frame') . '.jpg';
+				$saved = $editor->save($candidate, 'image/jpeg');
 				if (!is_wp_error($saved) && !empty($saved['path']) && file_exists($saved['path'])) {
+					if ($saved['path'] !== $candidate && file_exists($candidate)) {
+						wp_delete_file($candidate);
+					}
 					$upload_file = $saved['path'];
+					$temp_file = $saved['path'];
 					$upload_mime = 'image/jpeg';
+				} elseif (file_exists($candidate)) {
+					wp_delete_file($candidate);
+				}
+			}
+			if ($temp_file === '' && $mime === 'image/webp') {
+				// GD de WordPress ne décode pas les WebP animés : extraire la
+				// première frame VP8/VP8L du conteneur animé puis convertir en JPEG.
+				$candidate = wp_tempnam('pk-webp-frame') . '.jpg';
+				if (self::write_webp_first_frame_jpeg($file, $candidate)) {
+					$upload_file = $candidate;
+					$temp_file = $candidate;
+					$upload_mime = 'image/jpeg';
+				} elseif (file_exists($candidate)) {
+					wp_delete_file($candidate);
 				}
 			}
 		}

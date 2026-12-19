@@ -4,7 +4,7 @@ Tags: linkedin, x, facebook, instagram, social-media
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2026.12.14
+Stable tag: 2026.12.15
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -136,6 +136,9 @@ No. The plugin does not load analytics or tracking scripts. It contacts a social
 No. The X and Medium browser runners are optional. The plugin can publish through the official APIs without them.
 
 == Changelog ==
+
+= 2026.12.15 =
+* LinkedIn: convert WebP images (including animated WebP) to JPEG before upload, as already done for GIFs, preventing LinkedIn image processing failures (#50570).
 
 = 2026.12.14 =
 * Renamed the plugin to Mondary Social Publisher and updated the public slug.
