@@ -4,7 +4,7 @@
 
 [🇫🇷 FR](README.md) · [🇬🇧 EN](README_en.md)
 
-Version **2026.12.51** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.52** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
 
 ✨ Plugin WordPress pour publier automatiquement ou manuellement les articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
 
@@ -118,7 +118,7 @@ src/
 
 Le code du plugin PK Social Auto Publisher est dans `src/plugins/wp-pk-socialsharing/`. Il est déployé dans `wp-content/plugins/pk-linkedin-autopublish/` (nom de dossier historique conservé pour la compatibilité) et affiché dans WordPress sous `WP PK SocialSharing` (slug `pk-socialsharing`). Le nom public prévu pour WordPress.org reste `PK Social Auto Publisher`. Le second plugin, PK Punchline Sharing, vit dans `src/plugins/wp-pk-punchline-sharing/`.
 
-Les archives zip ne doivent pas être stockées dans `extension/` ni dans `release/`. Le seul emplacement de sortie pour les packages générés est `build/releases/`, ignoré par Git.
+Le dossier `release/` contient uniquement la dernière archive publiable (`pk-punchline-sharing-v<VERSION>.zip`) ; les archives intermédiaires ne doivent pas y être accumulées. Les builds temporaires vont dans `build/releases/`, ignoré par Git.
 
 Pour générer un zip de première soumission WordPress.org :
 

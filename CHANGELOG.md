@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.52] - 2026-12-19
+
+### Changed
+- `release/` restauré avec uniquement la dernière archive publiable : `pk-punchline-sharing-v2026.12.35.zip`, reconstruite depuis les sources 2026.12.35. Règle de nettoyage documentée dans les README.
+
 ## [2026.12.51] - 2026-12-19
 
 ### Changed
