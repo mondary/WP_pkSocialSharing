@@ -4,7 +4,7 @@
 
 [🇫🇷 FR](README.md) · [🇬🇧 EN](README_en.md)
 
-Version **2026.12.49** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.50** · [Soutenir le projet sur Ko-fi](https://ko-fi.com/pouark)
 
 ✨ Plugin WordPress pour publier automatiquement ou manuellement les articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
 
@@ -144,6 +144,7 @@ Installation manuelle :
 Mise à jour live :
 
 - Le dépôt contient un workflow de synchronisation REST pour pousser les fichiers du plugin sans générer de zip.
+- Après un déploiement FTP, lancer `src/tools/verify-social-deploy.sh` (avec `WP_FTP_*` exportés) : il vérifie la syntaxe, le nom/slug `WP PK SocialSharing` / `pk-socialsharing`, la présence des assets et la concordance des empreintes FTP avec le mu-plugin `pk-token-alerts.php`.
 - Après une mise à jour, vérifier la version affichée dans WordPress et tester un partage manuel sur le réseau modifié.
 
 ## 🧾 Changelog

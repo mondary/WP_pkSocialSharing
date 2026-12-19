@@ -4,7 +4,7 @@
 
 [🇬🇧 EN](README_en.md) · [🇫🇷 FR](README.md)
 
-Version **2026.12.49** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
+Version **2026.12.50** · [Support the project on Ko-fi](https://ko-fi.com/pouark)
 
 ✨ WordPress plugin to automatically or manually share posts to LinkedIn, X, Facebook, Instagram, Threads, and Medium.
 
@@ -142,6 +142,7 @@ Manual installation:
 Live update:
 
 - The repository includes a REST sync workflow to push plugin files without generating a zip.
+- After an FTP deployment, run `src/tools/verify-social-deploy.sh` (with `WP_FTP_*` exported): it checks PHP syntax, the `WP PK SocialSharing` / `pk-socialsharing` name/slug invariants, asset presence, and FTP checksums including the `pk-token-alerts.php` mu-plugin.
 - After an update, verify the version shown in WordPress and test a manual share on the modified network.
 
 ## 🧾 Changelog

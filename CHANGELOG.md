@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026.12.50] - 2026-12-19
+
+### Fixed
+- WP PK SocialSharing 2026.12.17 : noms et slug centralisés, cache-busting des assets par mtime, avertissement admin si un asset manque et CSS critique inline pour garder les icônes lisibles même en cas de déploiement partiel.
+- Nettoyage : suppression des anciens fichiers `.bak`, du `error_log` et du script obsolète `pk-social-backfill.php` sur le serveur, consolidation du mu-plugin `pk-token-alerts` (2026.12.24, invalidation OPcache) sous son nom canonique et mise à jour du lien de reconnexion vers `WP PK SocialSharing`.
+
 ## [2026.12.49] - 2026-12-19
 
 ### Fixed

@@ -4,7 +4,7 @@ Tags: linkedin, x, facebook, instagram, social-media
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2026.12.16
+Stable tag: 2026.12.17
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -103,11 +103,11 @@ If automatic translation is enabled, the plugin sends the post title and/or cont
 
 = Data storage =
 
-OAuth tokens and plugin settings are stored in the WordPress database (`wp_options`). Per-post share status is stored in `wp_postmeta`. Translation cache entries are stored in the WordPress database. Generated Instagram JPEGs are stored in the WordPress uploads directory (`wp-content/uploads/mondary-social-publisher-instagram/`). The plugin does not store credentials or user data in the plugin folder.
+OAuth tokens and plugin settings are stored in the WordPress database (`wp_options`). Per-post share status is stored in `wp_postmeta`. Translation cache entries are stored in the WordPress database. Generated Instagram JPEGs are stored in the WordPress uploads directory (`wp-content/uploads/pk-socialsharing-instagram/`). The plugin does not store credentials or user data in the plugin folder.
 
 == Installation ==
 
-1. Upload the `mondary-social-publisher` folder to `/wp-content/plugins/`.
+1. Upload the `pk-linkedin-autopublish` folder to `/wp-content/plugins/`.
 2. Activate the plugin through the "Plugins" screen in WordPress.
 3. Open "WP PK SocialSharing" in the WordPress admin menu.
 4. Configure the networks you want to use and connect your accounts.
@@ -136,6 +136,11 @@ No. The plugin does not load analytics or tracking scripts. It contacts a social
 No. The X and Medium browser runners are optional. The plugin can publish through the official APIs without them.
 
 == Changelog ==
+
+= 2026.12.17 =
+* Hardened the admin UI against partial deployments: CSS/JS handles are cache-busted with their file mtime, missing assets are reported in admin and a critical inline CSS fallback keeps network icons readable.
+* Centralized the menu title and slug (`WP PK SocialSharing` / `pk-socialsharing`) in class constants.
+* Restored the Instagram generated-image upload directory to `pk-socialsharing-instagram`.
 
 = 2026.12.16 =
 * Restored the plugin menu and page name to "WP PK SocialSharing" with the legacy `pk-socialsharing` slug.

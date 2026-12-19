@@ -1,8 +1,11 @@
 <?php
+if (function_exists('opcache_invalidate')) {
+	opcache_invalidate(__FILE__, true);
+}
 /**
  * Plugin Name: PK Social Token Alerts
  * Description: Envoie un e-mail dédié quand un token de partage social expire ou est refusé.
- * Version: 2026.12.22
+ * Version: 2026.12.24
  * Author: cmondary
  */
 
@@ -116,8 +119,7 @@ function pk_social_token_alert(string $network, string $message): bool {
 	$body .= "Réseau : " . $label . "\n";
 	$body .= "Heure : " . wp_date('Y-m-d H:i:s') . "\n";
 	$body .= "Erreur : " . $message . "\n\n";
-	$body .= "Reconnecter : " . admin_url('admin.php?page=mondary-social-publisher&network=' . rawurlencode($network)) . "\n";
-	$body .= "Si l'ancien slug est encore actif : " . admin_url('admin.php?page=pk-socialsharing&network=' . rawurlencode($network)) . "\n";
+	$body .= "Reconnecter : " . admin_url('admin.php?page=pk-socialsharing&network=' . rawurlencode($network)) . "\n";
 
 	$sent = pk_social_send_mail($to, $subject, $body);
 	if ($sent) {
@@ -206,7 +208,7 @@ add_action('rest_api_init', function () {
 		},
 		'callback' => static function () {
 			return new WP_REST_Response([
-				'version' => '2026.12.22',
+				'version' => '2026.12.24',
 				'email' => pk_social_token_alert_email(),
 				'smtp' => pk_social_smtp_password() !== '',
 				'last' => get_option('pk_social_last_token_alert', []),

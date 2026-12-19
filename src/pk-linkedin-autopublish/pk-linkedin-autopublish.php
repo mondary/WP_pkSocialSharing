@@ -5,7 +5,7 @@ if (function_exists('opcache_invalidate')) {
 /**
  * Plugin Name: WP PK SocialSharing
  * Description: Publie automatiquement vos articles sur LinkedIn, X, Facebook, Instagram, Threads et Medium.
- * Version: 2026.12.16
+ * Version: 2026.12.17
  * Author: cmondary
  * Author URI: https://github.com/mondary
  * License: GPLv2 or later
@@ -19,6 +19,8 @@ if (!defined('ABSPATH')) {
 }
 
 final class PKLIAP_Plugin {
+	const ADMIN_PAGE_SLUG = 'pk-socialsharing';
+	const ADMIN_PAGE_TITLE = 'WP PK SocialSharing';
 	const OPT_KEY = 'pkliap_options';
 	const OPT_TOKEN = 'pkliap_access_token';
 	const OPT_TOKEN_EXP = 'pkliap_access_token_expires_at';
@@ -187,13 +189,30 @@ final class PKLIAP_Plugin {
 
 	public static function enqueue_admin_assets(string $hook): void {
 		$page = isset($_GET['page']) ? sanitize_key((string) wp_unslash($_GET['page'])) : '';
-		if ($page !== 'pk-socialsharing') {
+		if ($page !== self::ADMIN_PAGE_SLUG) {
 			return;
 		}
 
 		$ver = self::get_plugin_version();
-		wp_enqueue_style('pkliap-admin', plugins_url('assets/admin.css', __FILE__), [], $ver);
-		wp_enqueue_script('pkliap-admin', plugins_url('assets/admin.js', __FILE__), [], $ver, true);
+		$css_rel = 'assets/admin.css';
+		$js_rel = 'assets/admin.js';
+		$css_path = __DIR__ . '/' . $css_rel;
+		$js_path = __DIR__ . '/' . $js_rel;
+		$css_ver = is_readable($css_path) ? $ver . '.' . (string)filemtime($css_path) : $ver;
+		$js_ver = is_readable($js_path) ? $ver . '.' . (string)filemtime($js_path) : $ver;
+		if (is_readable($css_path)) {
+			wp_enqueue_style('pkliap-admin', plugins_url($css_rel, __FILE__), [], $css_ver);
+			$css_handle = 'pkliap-admin';
+		} else {
+			wp_register_style('pkliap-admin-fallback', false, [], $css_ver);
+			wp_enqueue_style('pkliap-admin-fallback');
+			$css_handle = 'pkliap-admin-fallback';
+		}
+		// Garde-fou : même si l'asset CSS n'a pas été déployé, les icônes restent à taille lisible.
+		wp_add_inline_style($css_handle, '.pks-modern svg{width:16px;height:16px;max-width:24px;flex:0 0 auto}.pks-network-tabs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pks-network-tab{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid #dcdcde;border-radius:999px;background:#fff;color:#0f172a;text-decoration:none}.pks-recap-icon svg,.pks-dashboard-share-icon svg{width:16px;height:16px;max-width:16px;display:block}');
+		if (is_readable($js_path)) {
+			wp_enqueue_script('pkliap-admin', plugins_url($js_rel, __FILE__), [], $js_ver, true);
+		}
 	}
 
 	public static function enqueue_admin_bar_assets(): void {
@@ -1330,20 +1349,20 @@ final class PKLIAP_Plugin {
 
 	public static function admin_menu(): void {
 		add_menu_page(
-			'WP PK SocialSharing',
-			'WP PK SocialSharing',
+			self::ADMIN_PAGE_TITLE,
+			self::ADMIN_PAGE_TITLE,
 			'manage_options',
-			'pk-socialsharing',
+			self::ADMIN_PAGE_SLUG,
 			[__CLASS__, 'render_settings_page'],
 			'dashicons-share',
 			25
 		);
 		add_submenu_page(
-			'pk-socialsharing',
-			'WP PK SocialSharing',
+			self::ADMIN_PAGE_SLUG,
+			self::ADMIN_PAGE_TITLE,
 			'Réglages',
 			'manage_options',
-			'pk-socialsharing',
+			self::ADMIN_PAGE_SLUG,
 			[__CLASS__, 'render_settings_page']
 		);
 	}
@@ -1356,7 +1375,7 @@ final class PKLIAP_Plugin {
 		if ($page !== 'mondary-social-publisher') {
 			return;
 		}
-		$args = ['page' => 'pk-socialsharing'];
+		$args = ['page' => self::ADMIN_PAGE_SLUG];
 		if (!empty($_GET['network'])) {
 			$args['network'] = sanitize_key((string) wp_unslash($_GET['network']));
 		}
@@ -1651,7 +1670,7 @@ final class PKLIAP_Plugin {
 		self::maybe_recheck_network_errors($active_network, $opt);
 		$opt = self::get_options();
 		$pending_alerts = self::collect_pending_alerts($opt);
-		$settings_base_url = menu_page_url('pk-socialsharing', false);
+		$settings_base_url = menu_page_url(self::ADMIN_PAGE_SLUG, false);
 		$link_tab_dashboard = remove_query_arg('network', $settings_base_url);
 		$link_tab_linkedin = add_query_arg('network', 'linkedin', $settings_base_url);
 		$link_tab_x = add_query_arg('network', 'x', $settings_base_url);
@@ -4946,7 +4965,16 @@ final class PKLIAP_Plugin {
 			return;
 		}
 		$screen = function_exists('get_current_screen') ? get_current_screen() : null;
-		if ($screen && strpos((string)$screen->id, 'pk-socialsharing') !== false) {
+		if ($screen && strpos((string)$screen->id, self::ADMIN_PAGE_SLUG) !== false) {
+			$missing = [];
+			foreach (['assets/admin.css', 'assets/admin.js'] as $asset) {
+				if (!is_readable(__DIR__ . '/' . $asset)) {
+					$missing[] = $asset;
+				}
+			}
+			if ($missing) {
+				echo '<div class="notice notice-error"><p><strong>' . esc_html(self::ADMIN_PAGE_TITLE) . ' :</strong> assets admin manquants (' . esc_html(implode(', ', $missing)) . '). Déployez le dossier complet du plugin.</p></div>';
+			}
 			return;
 		}
 
@@ -4955,7 +4983,7 @@ final class PKLIAP_Plugin {
 			return;
 		}
 
-		echo '<div class="notice notice-warning"><p><strong>WP PK SocialSharing :</strong> ' . esc_html(implode(' ', $alerts)) . '</p></div>';
+		echo '<div class="notice notice-warning"><p><strong>' . esc_html(self::ADMIN_PAGE_TITLE) . ' :</strong> ' . esc_html(implode(' ', $alerts)) . '</p></div>';
 	}
 
 	public static function admin_bar_menu(WP_Admin_Bar $admin_bar): void {
@@ -5033,7 +5061,7 @@ final class PKLIAP_Plugin {
 		if ($guidance) {
 			$body .= "\n" . $guidance . "\n";
 		}
-		$body .= "\nReglages : " . admin_url('admin.php?page=pk-socialsharing') . "\n";
+		$body .= "\nReglages : " . admin_url('admin.php?page=' . self::ADMIN_PAGE_SLUG) . "\n";
 
 		if (wp_mail($to, $subject, $body)) {
 			$recent[] = $hash;
@@ -5561,7 +5589,7 @@ final class PKLIAP_Plugin {
 			return new WP_Error('pkliap_ig_image_resize', 'Instagram: dossier uploads indisponible.');
 		}
 
-		$out_dir = trailingslashit((string)$uploads['basedir']) . 'mondary-social-publisher-instagram';
+		$out_dir = trailingslashit((string)$uploads['basedir']) . 'pk-socialsharing-instagram';
 		if (!wp_mkdir_p($out_dir)) {
 			return new WP_Error('pkliap_ig_image_resize', 'Instagram: impossible de créer le dossier image compatible.');
 		}
@@ -5569,7 +5597,7 @@ final class PKLIAP_Plugin {
 		$stamp = is_readable($file) ? (string)filemtime($file) : '0';
 		$hash = substr(md5($file . '|' . $stamp . '|' . $src_x . '|' . $src_y . '|' . $src_w . '|' . $src_h . '|' . $dest_w . '|' . $dest_h), 0, 12);
 		$out_file = trailingslashit($out_dir) . 'ig-' . $attachment_id . '-' . $hash . '.jpg';
-		$out_url = trailingslashit((string)$uploads['baseurl']) . 'mondary-social-publisher-instagram/' . basename($out_file);
+		$out_url = trailingslashit((string)$uploads['baseurl']) . 'pk-socialsharing-instagram/' . basename($out_file);
 		if (self::instagram_jpeg_is_valid($out_file)) {
 			return $out_url;
 		}
@@ -5858,7 +5886,7 @@ final class PKLIAP_Plugin {
 	}
 
 	private static function settings_url(array $args = []): string {
-		$url = admin_url('admin.php?page=pk-socialsharing');
+		$url = admin_url('admin.php?page=' . self::ADMIN_PAGE_SLUG);
 		if ($args) {
 			$url = add_query_arg($args, $url);
 		}
