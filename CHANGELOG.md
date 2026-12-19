@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.55] - 2026-12-19
+
+### Added
+- Mémos `src/wordpress/README.md` et `src/tools/README.md` : rôle des dossiers, différence plugin/mu-plugin, cibles de déploiement et enchaînement WordPress ↔ runners/bot mail/traducteur.
+
 ## [2026.12.54] - 2026-12-19
 
 ### Changed
