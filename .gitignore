@@ -2,6 +2,7 @@
 .DS_Store
 extension/*.zip
 extension/release/
+/release/
 build/
 .vscode/
 .qoder/

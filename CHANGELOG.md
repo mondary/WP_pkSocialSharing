@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026.12.51] - 2026-12-19
+
+### Changed
+- Réorganisation de `src/` : `plugins/wp-pk-socialsharing`, `plugins/wp-pk-punchline-sharing`, `mu-plugins/`, `tools/`. Suppression du dossier `release/` et de ses archives obsolètes. Documentation et script de vérification mis à jour.
+
 ## [2026.12.50] - 2026-12-19
 
 ### Fixed

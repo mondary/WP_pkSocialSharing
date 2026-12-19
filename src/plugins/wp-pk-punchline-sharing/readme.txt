@@ -138,7 +138,7 @@ punchline est publiée, elle alimente aussi la section publique « Réflexions �
 * Réversibilité :
   1. Décocher « Activer la section publique Réflexions » (ou `POST /wp-json/pkpunchline/v1/settings` avec `{"site_reflections_enabled":0}`) masque immédiatement archive, pages, lien de menu, RSS et sitemap sans supprimer les données.
   2. « Supprimer la section et les marqueurs » supprime tous les posts `pkp_reflection`, les métas `_pkp_site_publish` / `_pkp_reflection_id` et remet l’option à 0 : aucun débris en base.
-  3. Pour retirer le code, purger d’abord puis redéployer l’archive précédente (`release/pk-punchline-sharing-v2026.12.21.zip`) par FTP ; aucune table ni menu n’a été créé en base (le lien de menu est ajouté à l’affichage par filtre).
+  3. Pour retirer le code, purger d’abord puis redéployer une archive antérieure par FTP ; aucune table ni menu n’a été créé en base (le lien de menu est ajouté à l’affichage par filtre).
 
 == Créneaux ==
 

@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-PLUGIN_DIR="$ROOT/src/pk-linkedin-autopublish"
+PLUGIN_DIR="$ROOT/src/plugins/wp-pk-socialsharing"
 MU_PLUGIN="$ROOT/src/mu-plugins/pk-token-alerts.php"
 
 php -l "$PLUGIN_DIR/pk-linkedin-autopublish.php" >/dev/null
